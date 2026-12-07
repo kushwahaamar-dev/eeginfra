@@ -77,39 +77,28 @@ class MultiHeadSelfAttention(nn.Module):
         k = self.k_proj(x)
         v = self.v_proj(x)
         
-        # Reshape for multi-head attention
-        # (batch, seq_len, d_model) -> (batch, n_heads, seq_len, d_k)
+        # Reshape for multi-head attention: (batch, n_heads, seq_len, d_k)
         q = q.view(batch_size, seq_len, self.n_heads, self.d_k).transpose(1, 2)
         k = k.view(batch_size, seq_len, self.n_heads, self.d_k).transpose(1, 2)
         v = v.view(batch_size, seq_len, self.n_heads, self.d_k).transpose(1, 2)
-        
-        # Compute attention scores
-        # (batch, n_heads, seq_len, seq_len)
-        attn_scores = torch.matmul(q, k.transpose(-2, -1)) / self.scale
-        
-        # Apply mask if provided
-        if mask is not None:
-            attn_scores = attn_scores.masked_fill(mask == 0, float('-inf'))
-        
-        # Softmax and dropout
-        attn_weights = F.softmax(attn_scores, dim=-1)
-        attn_weights = self.attn_dropout(attn_weights)
-        
-        # Apply attention to values
-        # (batch, n_heads, seq_len, d_k)
-        out = torch.matmul(attn_weights, v)
-        
-        # Reshape back
-        # (batch, seq_len, d_model)
+
+        if not return_attention:
+            attn_mask = (mask != 0) if mask is not None else None
+            dropout_p = self.attn_dropout.p if self.training else 0.0
+            out = F.scaled_dot_product_attention(q, k, v, attn_mask=attn_mask, dropout_p=dropout_p)
+            attn_weights = None
+        else:
+            attn_scores = torch.matmul(q, k.transpose(-2, -1)) / self.scale
+            if mask is not None:
+                attn_scores = attn_scores.masked_fill(mask == 0, float('-inf'))
+            attn_weights = F.softmax(attn_scores, dim=-1)
+            attn_weights = self.attn_dropout(attn_weights)
+            out = torch.matmul(attn_weights, v)
+
         out = out.transpose(1, 2).contiguous().view(batch_size, seq_len, self.d_model)
-        
-        # Output projection
-        out = self.out_proj(out)
-        out = self.dropout(out)
-        
-        if return_attention:
-            return out, attn_weights
-        return out, None
+        out = self.dropout(self.out_proj(out))
+
+        return out, attn_weights
 
 
 class CrossAttention(nn.Module):
@@ -177,19 +166,12 @@ class CrossAttention(nn.Module):
         q = q.view(batch_size, seq_q, self.n_heads, self.d_k).transpose(1, 2)
         k = k.view(batch_size, seq_kv, self.n_heads, self.d_k).transpose(1, 2)
         v = v.view(batch_size, seq_kv, self.n_heads, self.d_k).transpose(1, 2)
-        
-        # Attention
-        attn_scores = torch.matmul(q, k.transpose(-2, -1)) / self.scale
-        
-        if mask is not None:
-            attn_scores = attn_scores.masked_fill(mask == 0, float('-inf'))
-        
-        attn_weights = F.softmax(attn_scores, dim=-1)
-        attn_weights = self.dropout(attn_weights)
-        
-        out = torch.matmul(attn_weights, v)
+
+        attn_mask = (mask != 0) if mask is not None else None
+        dropout_p = self.dropout.p if self.training else 0.0
+        out = F.scaled_dot_product_attention(q, k, v, attn_mask=attn_mask, dropout_p=dropout_p)
         out = out.transpose(1, 2).contiguous().view(batch_size, seq_q, self.d_model)
-        
+
         return self.out_proj(out)
 
 

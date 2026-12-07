@@ -5,8 +5,6 @@ Provides commands for training, evaluation, and inference.
 """
 
 import argparse
-import sys
-import os
 from pathlib import Path
 
 

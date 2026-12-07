@@ -170,11 +170,7 @@ class ElectrodeEmbedding(nn.Module):
         embeddings = self.electrode_embeddings(electrode_indices)
         
         if self.use_positions:
-            if electrode_indices.dim() == 1:
-                pos_features = self.position_proj(self.positions[electrode_indices])
-            else:
-                # Handle batch dimension
-                pos_features = self.position_proj(self.positions.unsqueeze(0).expand(electrode_indices.size(0), -1, -1))
+            pos_features = self.position_proj(self.positions[electrode_indices])
             embeddings = embeddings + pos_features
         
         return embeddings
@@ -199,17 +195,19 @@ class BandEmbedding(nn.Module):
         self.num_bands = num_bands
         self.band_embeddings = nn.Embedding(num_bands, d_model)
         
-        # Frequency range encoding
-        self.freq_ranges = torch.tensor([
-            [0.5, 4],    # delta
-            [4, 8],      # theta
-            [8, 13],     # alpha
-            [13, 30],    # beta
-            [30, 100],   # gamma
-        ], dtype=torch.float32)
-        
+        default_ranges = [
+            [0.5, 4.0],    # delta
+            [4.0, 8.0],    # theta
+            [8.0, 13.0],   # alpha
+            [13.0, 30.0],  # beta
+            [30.0, 100.0], # gamma
+        ]
+        ranges = [
+            default_ranges[i] if i < len(default_ranges) else [0.0, 0.0]
+            for i in range(num_bands)
+        ]
         self.freq_proj = nn.Linear(2, d_model)
-        self.register_buffer('freq_ranges_buf', self.freq_ranges)
+        self.register_buffer('freq_ranges_buf', torch.tensor(ranges, dtype=torch.float32))
     
     def forward(self, band_indices: Optional[torch.Tensor] = None) -> torch.Tensor:
         """

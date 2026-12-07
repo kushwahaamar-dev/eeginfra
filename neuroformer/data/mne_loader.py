@@ -7,11 +7,11 @@ preprocessing and feature extraction pipelines.
 
 import numpy as np
 from pathlib import Path
-from typing import Optional, Dict, List, Tuple, Union
+from typing import Optional, Dict, List, Tuple
 import warnings
 
 from neuroformer.utils.logging import get_logger
-from neuroformer.utils.exceptions import DataValidationError, PreprocessingError
+from neuroformer.utils.exceptions import DataValidationError
 
 logger = get_logger(__name__)
 
@@ -214,54 +214,57 @@ class MNELoader:
     ) -> np.ndarray:
         """
         Segment continuous data into fixed-length epochs.
-        
+
         Args:
             raw: Preprocessed Raw object
-            epoch_duration: Epoch length in seconds
-            overlap: Overlap fraction (0 to 1)
-            
+            epoch_duration: Epoch length in seconds (> 0)
+            overlap: Overlap fraction in [0, 1)
+
         Returns:
             Epochs array (n_epochs, n_channels, n_samples)
         """
-        import mne
-        
+        if epoch_duration <= 0:
+            raise ValueError(f"epoch_duration must be > 0, got {epoch_duration}")
+        if not (0.0 <= overlap < 1.0):
+            raise ValueError(f"overlap must be in [0, 1), got {overlap}")
+
         data = raw.get_data()  # (channels, samples)
         sfreq = raw.info['sfreq']
-        
+
         epoch_samples = int(epoch_duration * sfreq)
-        step_samples = int(epoch_samples * (1 - overlap))
-        
+        if epoch_samples <= 0:
+            raise ValueError(
+                f"epoch_duration * sfreq must be >= 1 sample, got {epoch_samples}"
+            )
+        step_samples = max(1, int(epoch_samples * (1.0 - overlap)))
+
         epochs = []
         start = 0
-        
         while start + epoch_samples <= data.shape[1]:
-            epoch = data[:, start:start + epoch_samples]
-            epochs.append(epoch)
+            epochs.append(data[:, start:start + epoch_samples])
             start += step_samples
-        
+
         epochs = np.array(epochs)
         logger.info(f"Extracted {len(epochs)} epochs of {epoch_duration}s")
-        
         return epochs
-    
+
     def extract_features(
         self,
         epochs: np.ndarray,
         bands: Optional[Dict[str, Tuple[float, float]]] = None
     ) -> Dict[str, np.ndarray]:
         """
-        Extract spectral features from epochs.
-        
+        Extract spectral features (band powers and coherence) from epochs.
+
         Args:
             epochs: Epoch data (n_epochs, n_channels, n_samples)
             bands: Frequency band definitions
-            
+
         Returns:
-            Dictionary with 'band_powers', 'coherence', 'asymmetry'
+            Dictionary with 'band_powers', 'coherence', 'band_names', 'channel_names'
         """
-        from scipy.signal import welch
-        from scipy.signal import coherence as sig_coherence
-        
+        from neuroformer.preprocessing.features import compute_psd, compute_coherence
+
         if bands is None:
             bands = {
                 'delta': (0.5, 4),
@@ -270,47 +273,32 @@ class MNELoader:
                 'beta': (13, 30),
                 'gamma': (30, 45)
             }
-        
+
         n_epochs, n_channels, n_samples = epochs.shape
         n_bands = len(bands)
-        
-        # Band powers
+        nperseg = min(256, n_samples)
+
         all_band_powers = np.zeros((n_epochs, n_bands, n_channels))
-        
-        for ep_idx in range(n_epochs):
-            for ch_idx in range(n_channels):
-                freqs, psd = welch(
-                    epochs[ep_idx, ch_idx],
-                    fs=self.sampling_rate,
-                    nperseg=min(256, n_samples)
-                )
-                
-                for b_idx, (band_name, (fmin, fmax)) in enumerate(bands.items()):
-                    mask = (freqs >= fmin) & (freqs <= fmax)
-                    all_band_powers[ep_idx, b_idx, ch_idx] = np.mean(psd[mask])
-        
-        # Coherence matrices (per epoch, per band)
         all_coherence = np.zeros((n_epochs, n_bands, n_channels, n_channels))
-        
+        band_items = list(bands.items())
+
         for ep_idx in range(n_epochs):
-            for i in range(n_channels):
-                for j in range(i, n_channels):
-                    f, coh = sig_coherence(
-                        epochs[ep_idx, i],
-                        epochs[ep_idx, j],
-                        fs=self.sampling_rate,
-                        nperseg=min(256, n_samples)
-                    )
-                    
-                    for b_idx, (band_name, (fmin, fmax)) in enumerate(bands.items()):
-                        mask = (f >= fmin) & (f <= fmax)
-                        avg_coh = np.mean(coh[mask]) if mask.sum() > 0 else 0
-                        all_coherence[ep_idx, b_idx, i, j] = avg_coh
-                        all_coherence[ep_idx, b_idx, j, i] = avg_coh
-        
+            ep = epochs[ep_idx]
+            freqs_p, psd = compute_psd(ep, sampling_rate=self.sampling_rate, nperseg=nperseg)
+            freqs_c, coh = compute_coherence(ep, sampling_rate=self.sampling_rate, nperseg=nperseg)
+
+            for b_idx, (_, (fmin, fmax)) in enumerate(band_items):
+                p_mask = (freqs_p >= fmin) & (freqs_p <= fmax)
+                if p_mask.any():
+                    all_band_powers[ep_idx, b_idx] = psd[:, p_mask].mean(axis=-1)
+
+                c_mask = (freqs_c >= fmin) & (freqs_c <= fmax)
+                if c_mask.any():
+                    all_coherence[ep_idx, b_idx] = coh[:, :, c_mask].mean(axis=-1)
+
         logger.info(f"Features extracted: band_powers {all_band_powers.shape}, "
                      f"coherence {all_coherence.shape}")
-        
+
         return {
             'band_powers': all_band_powers,
             'coherence': all_coherence,

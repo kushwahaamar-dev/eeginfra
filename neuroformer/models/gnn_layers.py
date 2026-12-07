@@ -5,7 +5,6 @@ Implements Graph Attention Networks (GAT) for modeling
 spatial relationships between EEG electrodes.
 """
 
-import math
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -99,17 +98,14 @@ class GraphAttentionLayer(nn.Module):
         e = e_src + e_dst.transpose(-2, -1)
         e = self.leaky_relu(e)
         
-        # Mask based on adjacency (add large negative for non-edges)
-        mask = adj.unsqueeze(1)  # (batch, 1, n_nodes, n_nodes)
-        e = e.masked_fill(mask == 0, float('-inf'))
-        
-        # Softmax over neighbors
-        attention = F.softmax(e, dim=-1)
-        attention = torch.where(
-            torch.isinf(e), 
-            torch.zeros_like(attention), 
-            attention
-        )
+        # Mask non-edges safely (handling isolated degree-0 nodes without NaN gradients)
+        edge_mask = adj.unsqueeze(1) != 0  # (batch, 1, n_nodes, n_nodes)
+        has_edges = edge_mask.any(dim=-1, keepdim=True)
+        e_masked = e.masked_fill(~edge_mask, float('-inf'))
+        # Replace all-(-inf) rows with 0 before softmax so backward never produces NaN
+        e_safe = torch.where(has_edges, e_masked, torch.zeros_like(e_masked))
+        attention = F.softmax(e_safe, dim=-1)
+        attention = torch.where(edge_mask, attention, torch.zeros_like(attention))
         attention = self.dropout_layer(attention)
         
         # Aggregate neighbor features
@@ -163,25 +159,32 @@ class SpatialGNN(nn.Module):
         self.layers = nn.ModuleList()
         self.norms = nn.ModuleList()
         
-        # First layer
-        self.layers.append(
-            GraphAttentionLayer(
-                in_features, hidden_dim, n_heads, dropout, concat=True
-            )
-        )
-        self.norms.append(nn.LayerNorm(n_heads * hidden_dim))
-        
-        # Hidden layers
-        for _ in range(n_layers - 2):
+        if n_layers == 1:
             self.layers.append(
                 GraphAttentionLayer(
-                    n_heads * hidden_dim, hidden_dim, n_heads, dropout, concat=True
+                    in_features, out_features, n_heads, dropout, concat=False
+                )
+            )
+            self.norms.append(nn.LayerNorm(out_features))
+        else:
+            # First layer
+            self.layers.append(
+                GraphAttentionLayer(
+                    in_features, hidden_dim, n_heads, dropout, concat=True
                 )
             )
             self.norms.append(nn.LayerNorm(n_heads * hidden_dim))
-        
-        # Output layer
-        if n_layers > 1:
+
+            # Hidden layers
+            for _ in range(n_layers - 2):
+                self.layers.append(
+                    GraphAttentionLayer(
+                        n_heads * hidden_dim, hidden_dim, n_heads, dropout, concat=True
+                    )
+                )
+                self.norms.append(nn.LayerNorm(n_heads * hidden_dim))
+
+            # Output layer
             self.layers.append(
                 GraphAttentionLayer(
                     n_heads * hidden_dim, out_features, n_heads, dropout, concat=False
@@ -257,14 +260,13 @@ def build_adjacency_from_coherence(
         mask.scatter_(-1, indices, 1.0)
         adj = adj * mask
     
-    # Symmetrize
-    adj = (adj + adj.T) / 2
-    adj = (adj > 0).float()
-    
+    # Symmetrize (supports both 2D (N, N) and batched 3D (B, N, N))
+    adj = ((adj + adj.transpose(-2, -1)) > 0).float()
+
     if self_loops:
-        adj = adj + torch.eye(adj.size(0), device=adj.device)
-        adj = (adj > 0).float()
-    
+        eye = torch.eye(adj.size(-1), device=adj.device, dtype=adj.dtype)
+        adj = ((adj + eye) > 0).float()
+
     return adj
 
 
@@ -274,30 +276,23 @@ def build_distance_adjacency(
 ) -> torch.Tensor:
     """
     Build adjacency based on spatial distance between electrodes.
-    
+
     Args:
         positions: Electrode 3D positions (n_electrodes, 3)
         k: Number of nearest neighbors to connect
-        
+
     Returns:
-        Binary adjacency matrix
+        Symmetric binary adjacency matrix with self-loops
     """
     n_electrodes = positions.size(0)
-    
-    # Compute pairwise distances
-    diff = positions.unsqueeze(0) - positions.unsqueeze(1)
-    distances = torch.norm(diff, dim=-1)
-    
-    # Get k nearest neighbors
-    _, indices = torch.topk(distances, k + 1, dim=-1, largest=False)
-    
-    # Build adjacency
+    distances = torch.cdist(positions, positions)
+
+    k_eff = max(1, min(k + 1, n_electrodes))
+    _, indices = torch.topk(distances, k_eff, dim=-1, largest=False)
+
     adj = torch.zeros(n_electrodes, n_electrodes, device=positions.device)
-    for i in range(n_electrodes):
-        adj[i, indices[i]] = 1.0
-    
+    adj.scatter_(-1, indices, 1.0)
+
     # Symmetrize
-    adj = (adj + adj.T) / 2
-    adj = (adj > 0).float()
-    
+    adj = ((adj + adj.transpose(-2, -1)) > 0).float()
     return adj

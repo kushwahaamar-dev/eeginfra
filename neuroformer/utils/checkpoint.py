@@ -7,8 +7,7 @@ Provides utilities for saving, loading, and exporting trained models.
 import torch
 import torch.nn as nn
 from pathlib import Path
-from typing import Optional, Dict, Any, Union
-import json
+from typing import Optional, Dict, Any
 from datetime import datetime
 
 from neuroformer.utils.logging import get_logger

@@ -6,13 +6,12 @@ Provides accuracy, F1, balanced accuracy, and confusion matrix utilities.
 
 import torch
 import numpy as np
-from typing import Dict, Optional, Union, List
+from typing import Dict, Optional, Tuple, Union, List
 from sklearn.metrics import (
     accuracy_score,
     f1_score,
     balanced_accuracy_score,
     confusion_matrix as sklearn_confusion_matrix,
-    classification_report,
     precision_recall_fscore_support,
 )
 
@@ -24,28 +23,24 @@ def to_numpy(tensor: Union[torch.Tensor, np.ndarray]) -> np.ndarray:
     return tensor
 
 
+def _prepare_preds(
+    predictions: Union[torch.Tensor, np.ndarray],
+    targets: Union[torch.Tensor, np.ndarray]
+) -> Tuple[np.ndarray, np.ndarray]:
+    preds = to_numpy(predictions)
+    targs = to_numpy(targets)
+    if preds.ndim > 1:
+        preds = preds.argmax(axis=-1)
+    return preds, targs
+
+
 def compute_accuracy(
     predictions: Union[torch.Tensor, np.ndarray],
     targets: Union[torch.Tensor, np.ndarray]
 ) -> float:
-    """
-    Compute classification accuracy.
-    
-    Args:
-        predictions: Predicted class indices or logits
-        targets: Ground truth class indices
-        
-    Returns:
-        Accuracy as float
-    """
-    predictions = to_numpy(predictions)
-    targets = to_numpy(targets)
-    
-    # If predictions are logits, take argmax
-    if predictions.ndim > 1:
-        predictions = predictions.argmax(axis=-1)
-    
-    return accuracy_score(targets, predictions)
+    """Compute classification accuracy."""
+    preds, targs = _prepare_preds(predictions, targets)
+    return accuracy_score(targs, preds)
 
 
 def compute_f1(
@@ -54,50 +49,18 @@ def compute_f1(
     average: str = 'macro',
     zero_division: int = 0
 ) -> float:
-    """
-    Compute F1 score.
-    
-    Args:
-        predictions: Predicted class indices or logits
-        targets: Ground truth class indices
-        average: 'micro', 'macro', 'weighted', or None
-        zero_division: Value to return when there's a zero division
-        
-    Returns:
-        F1 score as float
-    """
-    predictions = to_numpy(predictions)
-    targets = to_numpy(targets)
-    
-    if predictions.ndim > 1:
-        predictions = predictions.argmax(axis=-1)
-    
-    return f1_score(targets, predictions, average=average, zero_division=zero_division)
+    """Compute F1 score."""
+    preds, targs = _prepare_preds(predictions, targets)
+    return f1_score(targs, preds, average=average, zero_division=zero_division)
 
 
 def compute_balanced_accuracy(
     predictions: Union[torch.Tensor, np.ndarray],
     targets: Union[torch.Tensor, np.ndarray]
 ) -> float:
-    """
-    Compute balanced accuracy (average recall per class).
-    
-    Better metric for imbalanced datasets than standard accuracy.
-    
-    Args:
-        predictions: Predicted class indices or logits
-        targets: Ground truth class indices
-        
-    Returns:
-        Balanced accuracy as float
-    """
-    predictions = to_numpy(predictions)
-    targets = to_numpy(targets)
-    
-    if predictions.ndim > 1:
-        predictions = predictions.argmax(axis=-1)
-    
-    return balanced_accuracy_score(targets, predictions)
+    """Compute balanced accuracy (average recall per class)."""
+    preds, targs = _prepare_preds(predictions, targets)
+    return balanced_accuracy_score(targs, preds)
 
 
 def compute_confusion_matrix(
@@ -106,27 +69,10 @@ def compute_confusion_matrix(
     num_classes: Optional[int] = None,
     normalize: Optional[str] = None
 ) -> np.ndarray:
-    """
-    Compute confusion matrix.
-    
-    Args:
-        predictions: Predicted class indices or logits
-        targets: Ground truth class indices
-        num_classes: Number of classes (for labels)
-        normalize: 'true', 'pred', 'all', or None
-        
-    Returns:
-        Confusion matrix as numpy array (num_classes, num_classes)
-    """
-    predictions = to_numpy(predictions)
-    targets = to_numpy(targets)
-    
-    if predictions.ndim > 1:
-        predictions = predictions.argmax(axis=-1)
-    
+    """Compute confusion matrix."""
+    preds, targs = _prepare_preds(predictions, targets)
     labels = list(range(num_classes)) if num_classes else None
-    
-    return sklearn_confusion_matrix(targets, predictions, labels=labels, normalize=normalize)
+    return sklearn_confusion_matrix(targs, preds, labels=labels, normalize=normalize)
 
 
 def compute_per_class_metrics(
@@ -134,42 +80,24 @@ def compute_per_class_metrics(
     targets: Union[torch.Tensor, np.ndarray],
     class_names: Optional[List[str]] = None
 ) -> Dict[str, Dict[str, float]]:
-    """
-    Compute precision, recall, F1 per class.
-    
-    Args:
-        predictions: Predicted class indices or logits
-        targets: Ground truth class indices
-        class_names: Optional list of class names
-        
-    Returns:
-        Dictionary with metrics per class
-    """
-    predictions = to_numpy(predictions)
-    targets = to_numpy(targets)
-    
-    if predictions.ndim > 1:
-        predictions = predictions.argmax(axis=-1)
-    
+    """Compute precision, recall, F1, and support per class."""
+    preds, targs = _prepare_preds(predictions, targets)
     precision, recall, f1, support = precision_recall_fscore_support(
-        targets, predictions, zero_division=0
+        targs, preds, zero_division=0
     )
-    
     num_classes = len(precision)
-    
     if class_names is None:
         class_names = [f"Class_{i}" for i in range(num_classes)]
-    
-    metrics = {}
-    for i, name in enumerate(class_names[:num_classes]):
-        metrics[name] = {
+
+    return {
+        name: {
             'precision': float(precision[i]),
             'recall': float(recall[i]),
             'f1': float(f1[i]),
-            'support': int(support[i])
+            'support': int(support[i]),
         }
-    
-    return metrics
+        for i, name in enumerate(class_names[:num_classes])
+    }
 
 
 def compute_all_metrics(
@@ -177,89 +105,51 @@ def compute_all_metrics(
     targets: Union[torch.Tensor, np.ndarray],
     class_names: Optional[List[str]] = None
 ) -> Dict[str, Union[float, np.ndarray, Dict]]:
-    """
-    Compute comprehensive evaluation metrics.
-    
-    Args:
-        predictions: Predicted class indices or logits
-        targets: Ground truth class indices
-        class_names: Optional list of class names
-        
-    Returns:
-        Dictionary with all metrics
-    """
-    predictions = to_numpy(predictions)
-    targets = to_numpy(targets)
-    
-    if predictions.ndim > 1:
-        predictions = predictions.argmax(axis=-1)
-    
-    num_classes = len(np.unique(targets))
-    
+    """Compute comprehensive evaluation metrics."""
+    preds, targs = _prepare_preds(predictions, targets)
     return {
-        'accuracy': compute_accuracy(predictions, targets),
-        'balanced_accuracy': compute_balanced_accuracy(predictions, targets),
-        'f1_macro': compute_f1(predictions, targets, average='macro'),
-        'f1_weighted': compute_f1(predictions, targets, average='weighted'),
-        'confusion_matrix': compute_confusion_matrix(predictions, targets, num_classes),
-        'per_class': compute_per_class_metrics(predictions, targets, class_names)
+        'accuracy': compute_accuracy(preds, targs),
+        'balanced_accuracy': compute_balanced_accuracy(preds, targs),
+        'f1_macro': compute_f1(preds, targs, average='macro'),
+        'f1_weighted': compute_f1(preds, targs, average='weighted'),
+        'confusion_matrix': compute_confusion_matrix(preds, targs),
+        'per_class': compute_per_class_metrics(preds, targs, class_names),
     }
 
 
 class MetricTracker:
-    """
-    Track and aggregate metrics during training.
-    """
-    
+    """Track and aggregate metrics during training."""
+
     def __init__(self, class_names: Optional[List[str]] = None):
-        """
-        Args:
-            class_names: Optional list of class names
-        """
         self.class_names = class_names
         self.reset()
-    
+
     def reset(self):
         """Reset all tracked predictions and targets."""
         self.predictions = []
         self.targets = []
         self.losses = []
-    
+
     def update(
         self,
         predictions: torch.Tensor,
         targets: torch.Tensor,
         loss: Optional[float] = None
     ):
-        """
-        Add batch predictions and targets.
-        
-        Args:
-            predictions: Batch predictions (logits or indices)
-            targets: Batch targets
-            loss: Optional loss value
-        """
+        """Add batch predictions and targets."""
         self.predictions.append(to_numpy(predictions))
         self.targets.append(to_numpy(targets))
         if loss is not None:
             self.losses.append(loss)
-    
+
     def compute(self) -> Dict[str, Union[float, np.ndarray, Dict]]:
-        """
-        Compute all metrics from accumulated predictions.
-        
-        Returns:
-            Dictionary with all metrics
-        """
-        if len(self.predictions) == 0:
+        """Compute all metrics from accumulated predictions."""
+        if not self.predictions:
             return {}
-        
+
         predictions = np.concatenate(self.predictions, axis=0)
         targets = np.concatenate(self.targets, axis=0)
-        
         metrics = compute_all_metrics(predictions, targets, self.class_names)
-        
-        if len(self.losses) > 0:
+        if self.losses:
             metrics['loss'] = np.mean(self.losses)
-        
         return metrics

@@ -119,6 +119,10 @@ class StratifiedSubjectKFold:
         
         # Determine majority label per subject
         unique_subjects = np.unique(subject_ids)
+        if len(unique_subjects) < self.n_folds:
+            raise ValueError(
+                f"Cannot split {len(unique_subjects)} subjects into {self.n_folds} folds"
+            )
         subject_labels = {}
         
         for subj in unique_subjects:
@@ -147,12 +151,10 @@ class StratifiedSubjectKFold:
         
         # Generate splits
         for fold_idx in range(self.n_folds):
-            test_subjects = set(folds[fold_idx])
-            
-            test_mask = np.array([s in test_subjects for s in subject_ids])
+            test_mask = np.isin(subject_ids, folds[fold_idx])
             train_indices = np.where(~test_mask)[0]
             test_indices = np.where(test_mask)[0]
-            
+
             yield train_indices, test_indices
 
 

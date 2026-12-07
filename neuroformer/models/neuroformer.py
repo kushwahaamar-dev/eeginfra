@@ -8,12 +8,11 @@ for state-of-the-art psychiatric disorder classification.
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from typing import Optional, Dict, Tuple, List
+from typing import Optional, Dict
 
 from neuroformer.models.embeddings import (
     ElectrodeEmbedding,
     BandEmbedding,
-    PatchEmbedding,
 )
 from neuroformer.models.attention import CrossAttention
 from neuroformer.models.gnn_layers import SpatialGNN, build_adjacency_from_coherence
@@ -226,56 +225,46 @@ class NeuroFormer(nn.Module):
         batch_size = band_powers.size(0)
         device = band_powers.device
         
-        # Build adjacency if not provided
+        # Build per-sample adjacency if not provided
         if adjacency is None:
             if coherence_matrices is not None:
-                # Average coherence across bands
                 avg_coherence = coherence_matrices.mean(dim=1)  # (batch, n_elec, n_elec)
-                adjacency = build_adjacency_from_coherence(avg_coherence[0], threshold=0.3)
-                adjacency = adjacency.unsqueeze(0).expand(batch_size, -1, -1)
+                adjacency = build_adjacency_from_coherence(avg_coherence, threshold=0.3)
             else:
-                # Fully connected as fallback
                 adjacency = torch.ones(
                     batch_size, self.num_electrodes, self.num_electrodes, device=device
                 )
-        
-        # Get electrode embeddings
-        electrode_emb = self.electrode_embedding()  # (num_electrodes, d_model)
-        electrode_emb = electrode_emb.unsqueeze(0).expand(batch_size, -1, -1)
-        
-        # Get band embeddings
-        band_emb = self.band_embedding()  # (num_bands, d_model)
-        
+
+        # Single batched input projection reused by both spatial and temporal pathways
+        projected = self.input_proj(band_powers.unsqueeze(-1))  # (B, num_bands, num_elec, d_model)
+
+        # Add electrode and band embeddings for spatial pathway
+        electrode_emb = self.electrode_embedding().view(1, 1, self.num_electrodes, self.d_model)
+        band_emb = self.band_embedding().view(1, self.num_bands, 1, self.d_model)
+        spatial_input = projected + electrode_emb + band_emb
+
         # === Spatial Pathway (GNN) ===
-        spatial_outputs = []
-        
-        for b in range(self.num_bands):
-            # Input: band powers for this band -> (batch, num_electrodes, 1)
-            band_input = band_powers[:, b, :].unsqueeze(-1)
-            
-            # Project to d_model
-            band_features = self.input_proj(band_input)  # (batch, num_electrodes, d_model)
-            
-            # Add electrode and band embeddings
-            band_features = band_features + electrode_emb + band_emb[b].unsqueeze(0).unsqueeze(0)
-            
-            # GNN processing
-            if self.use_band_specific_gnn:
-                spatial_out = self.spatial_gnns[b](band_features, adjacency)
+        if self.use_band_specific_gnn:
+            spatial_outputs = [
+                self.spatial_gnns[b](spatial_input[:, b], adjacency)
+                for b in range(self.num_bands)
+            ]
+            spatial_features = torch.stack(spatial_outputs, dim=1).mean(dim=1)
+        else:
+            # Batch all bands into a single GNN pass
+            flat_spatial = spatial_input.reshape(batch_size * self.num_bands, self.num_electrodes, self.d_model)
+            if adjacency.dim() == 3:
+                flat_adj = adjacency.unsqueeze(1).expand(-1, self.num_bands, -1, -1).reshape(
+                    batch_size * self.num_bands, self.num_electrodes, self.num_electrodes
+                )
             else:
-                spatial_out = self.spatial_gnn(band_features, adjacency)
-            
-            spatial_outputs.append(spatial_out)
-        
-        # Combine band outputs
-        spatial_features = torch.stack(spatial_outputs, dim=1)  # (batch, num_bands, num_electrodes, d_model)
-        spatial_features = spatial_features.mean(dim=1)  # (batch, num_electrodes, d_model)
-        
+                flat_adj = adjacency
+            spatial_features = self.spatial_gnn(flat_spatial, flat_adj).view(
+                batch_size, self.num_bands, self.num_electrodes, self.d_model
+            ).mean(dim=1)
+
         # === Temporal Pathway (Transformer) ===
-        # Reshape for temporal: treat (bands * electrodes) as sequence
-        temporal_input = band_powers.view(batch_size, -1).unsqueeze(-1)  # (batch, seq_len, 1)
-        temporal_input = self.input_proj(temporal_input)  # (batch, seq_len, d_model)
-        
+        temporal_input = projected.reshape(batch_size, self.num_bands * self.num_electrodes, self.d_model)
         temporal_features, attn_weights = self.temporal_transformer(temporal_input)
         
         # === Fusion ===

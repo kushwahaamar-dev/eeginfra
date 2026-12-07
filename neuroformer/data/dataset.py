@@ -8,7 +8,7 @@ import torch
 from torch.utils.data import Dataset, DataLoader
 import numpy as np
 import pandas as pd
-from typing import Optional, Tuple, Dict, List, Union
+from typing import Optional, Tuple, List
 from pathlib import Path
 
 
@@ -213,39 +213,27 @@ class EEGDataModule:
         
         return EEGDataset(features, labels, coherence)
     
-    def train_dataloader(self) -> DataLoader:
-        """Get training DataLoader."""
-        dataset = self._get_subset(self.train_idx)
+    def _make_loader(self, indices: np.ndarray, shuffle: bool = False, drop_last: bool = False) -> DataLoader:
         return DataLoader(
-            dataset,
+            self._get_subset(indices),
             batch_size=self.batch_size,
-            shuffle=True,
+            shuffle=shuffle,
             num_workers=self.num_workers,
             pin_memory=True,
-            drop_last=True
+            drop_last=drop_last,
         )
-    
+
+    def train_dataloader(self) -> DataLoader:
+        """Get training DataLoader."""
+        return self._make_loader(self.train_idx, shuffle=True, drop_last=True)
+
     def val_dataloader(self) -> DataLoader:
         """Get validation DataLoader."""
-        dataset = self._get_subset(self.val_idx)
-        return DataLoader(
-            dataset,
-            batch_size=self.batch_size,
-            shuffle=False,
-            num_workers=self.num_workers,
-            pin_memory=True
-        )
-    
+        return self._make_loader(self.val_idx)
+
     def test_dataloader(self) -> DataLoader:
         """Get test DataLoader."""
-        dataset = self._get_subset(self.test_idx)
-        return DataLoader(
-            dataset,
-            batch_size=self.batch_size,
-            shuffle=False,
-            num_workers=self.num_workers,
-            pin_memory=True
-        )
+        return self._make_loader(self.test_idx)
     
     def get_class_weights(self) -> torch.Tensor:
         """Compute inverse frequency class weights for imbalanced data."""

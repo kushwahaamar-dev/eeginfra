@@ -8,7 +8,7 @@ import torch
 import torch.nn as nn
 import numpy as np
 import matplotlib.pyplot as plt
-from typing import Optional, Dict, List, Tuple, Union
+from typing import Optional, Dict, Tuple
 
 
 class AttentionVisualizer:

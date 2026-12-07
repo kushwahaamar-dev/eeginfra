@@ -6,15 +6,14 @@ scheduling, checkpointing, and logging.
 """
 
 import os
-import time
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
-from typing import Optional, Dict, Callable, List
+from typing import Optional, Dict, List
 from tqdm import tqdm
 
 from neuroformer.training.losses import CombinedLoss
-from neuroformer.training.metrics import MetricTracker, compute_all_metrics
+from neuroformer.training.metrics import MetricTracker
 
 
 class EarlyStopping:

@@ -4,7 +4,6 @@ Custom samplers for EEG data.
 Provides balanced and subject-aware sampling strategies.
 """
 
-import torch
 from torch.utils.data import Sampler
 import numpy as np
 from typing import Iterator, List, Optional
@@ -97,8 +96,6 @@ class BalancedBatchSampler(Sampler):
             self.class_to_indices[c] = np.where(labels == c)[0].tolist()
         
         if num_batches is None:
-            # Enough batches to see all samples on average
-            min_class_size = min(len(v) for v in self.class_to_indices.values())
             num_batches = max(1, len(labels) // batch_size)
         
         self.num_batches = num_batches

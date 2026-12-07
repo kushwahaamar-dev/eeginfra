@@ -7,8 +7,7 @@ Implements SimCLR-style contrastive learning adapted for EEG data.
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from typing import Optional, Tuple, Callable
-import numpy as np
+from typing import Optional, Tuple
 
 
 class ContrastiveLoss(nn.Module):

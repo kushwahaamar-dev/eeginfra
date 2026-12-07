@@ -40,24 +40,13 @@ def compute_psd(
             - psd: Power spectral density values
     """
     if nperseg is None:
-        nperseg = min(256, data.shape[-1] // 4)
+        nperseg = max(1, min(256, data.shape[-1] // 4 or data.shape[-1]))
     if noverlap is None:
         noverlap = nperseg // 2
-    
-    if data.ndim == 1:
-        freqs, psd = signal.welch(
-            data, fs=sampling_rate, nperseg=nperseg, noverlap=noverlap
-        )
-    else:
-        psds = []
-        for channel in data:
-            freqs, psd = signal.welch(
-                channel, fs=sampling_rate, nperseg=nperseg, noverlap=noverlap
-            )
-            psds.append(psd)
-        psd = np.array(psds)
-    
-    return freqs, psd
+
+    return signal.welch(
+        data, fs=sampling_rate, nperseg=nperseg, noverlap=noverlap, axis=-1
+    )
 
 
 def compute_band_powers(
@@ -121,28 +110,41 @@ def compute_coherence(
             - frequencies: Array of frequency bins
             - coherence_matrix: Shape (n_channels, n_channels, n_freqs)
     """
-    n_channels = data.shape[0]
-    
+    n_channels, n_samples = data.shape
+
     if nperseg is None:
-        nperseg = min(256, data.shape[-1] // 4)
-    
-    # Get frequency bins from first pair
-    freqs, _ = signal.coherence(
-        data[0], data[1], fs=sampling_rate, nperseg=nperseg
-    )
-    n_freqs = len(freqs)
-    
-    coherence_matrix = np.zeros((n_channels, n_channels, n_freqs))
-    
-    for i in range(n_channels):
-        coherence_matrix[i, i, :] = 1.0  # Self-coherence is 1
-        for j in range(i + 1, n_channels):
-            _, coh = signal.coherence(
-                data[i], data[j], fs=sampling_rate, nperseg=nperseg
-            )
-            coherence_matrix[i, j, :] = coh
-            coherence_matrix[j, i, :] = coh
-    
+        nperseg = max(1, min(256, n_samples // 4 or n_samples))
+    else:
+        nperseg = max(1, min(int(nperseg), n_samples))
+
+    noverlap = nperseg // 2 if nperseg > 1 else 0
+    step = max(1, nperseg - noverlap)
+
+    freqs = np.fft.rfftfreq(nperseg, d=1.0 / sampling_rate)
+
+    # Vectorized Welch cross-spectral density matching scipy.signal.coherence defaults
+    # (Hann window, constant detrend, 50% overlap)
+    segs = np.lib.stride_tricks.sliding_window_view(data, nperseg, axis=-1)[:, ::step, :]
+    segs = segs - segs.mean(axis=-1, keepdims=True)
+    window = signal.get_window("hann", nperseg, fftbins=True)
+    # rfft over segment samples -> (C, K, F), then move F to axis 0 -> (F, C, K)
+    X = np.fft.rfft(segs * window, axis=-1).transpose(2, 0, 1)
+
+    # Batched Hermitian cross-spectral matrix: (F, C, C) via single BLAS zgemm
+    Pxy = np.matmul(X, X.conj().transpose(0, 2, 1))
+    Pxx = np.real(np.diagonal(Pxy, axis1=1, axis2=2))  # (F, C)
+    denom = Pxx[:, :, None] * Pxx[:, None, :]
+
+    coh_fcc = np.zeros_like(denom, dtype=np.float64)
+    np.divide(np.abs(Pxy) ** 2, denom, out=coh_fcc, where=denom > 0)
+    np.clip(coh_fcc, 0.0, 1.0, out=coh_fcc)
+
+    # Ensure exact symmetry and unit self-coherence
+    coherence_matrix = np.ascontiguousarray(coh_fcc.transpose(1, 2, 0))
+    coherence_matrix = 0.5 * (coherence_matrix + coherence_matrix.transpose(1, 0, 2))
+    diag_idx = np.arange(n_channels)
+    coherence_matrix[diag_idx, diag_idx, :] = 1.0
+
     return freqs, coherence_matrix
 
 
@@ -178,6 +180,21 @@ def compute_band_coherence(
     return band_coherence
 
 
+def _asymmetry_from_band_powers(
+    band_powers: Dict[str, np.ndarray],
+    electrode_pairs: List[Tuple[int, int]]
+) -> Dict[str, np.ndarray]:
+    asymmetry = {}
+    for band_name, powers in band_powers.items():
+        asym_values = [
+            np.log(max(powers[right_idx], 1e-10)) - np.log(max(powers[left_idx], 1e-10))
+            for left_idx, right_idx in electrode_pairs
+            if left_idx < len(powers) and right_idx < len(powers)
+        ]
+        asymmetry[band_name] = np.array(asym_values) if asym_values else np.array([0.0])
+    return asymmetry
+
+
 def compute_asymmetry(
     data: np.ndarray,
     sampling_rate: int = 256,
@@ -185,40 +202,15 @@ def compute_asymmetry(
 ) -> Dict[str, np.ndarray]:
     """
     Compute hemispheric asymmetry metrics.
-    
+
     Frontal alpha asymmetry is a biomarker associated with depression
     and other mood disorders.
-    
-    Args:
-        data: EEG data of shape (n_channels, n_samples)
-        sampling_rate: Sampling rate in Hz
-        electrode_pairs: List of (left_idx, right_idx) pairs for asymmetry
-                        Defaults to standard frontal pairs
-        
-    Returns:
-        Dictionary with asymmetry metrics per band
     """
-    # Default frontal pairs for 19-channel 10-20 system
-    # Fp1(0)-Fp2(1), F3(3)-F4(5), F7(2)-F8(6)
     if electrode_pairs is None:
         electrode_pairs = [(0, 1), (3, 5), (2, 6)]
-    
+
     band_powers = compute_band_powers(data, sampling_rate)
-    
-    asymmetry = {}
-    for band_name, powers in band_powers.items():
-        asym_values = []
-        for left_idx, right_idx in electrode_pairs:
-            if left_idx < len(powers) and right_idx < len(powers):
-                # Log asymmetry: ln(Right) - ln(Left)
-                left_power = max(powers[left_idx], 1e-10)
-                right_power = max(powers[right_idx], 1e-10)
-                asym = np.log(right_power) - np.log(left_power)
-                asym_values.append(asym)
-        
-        asymmetry[band_name] = np.array(asym_values) if asym_values else np.array([0.0])
-    
-    return asymmetry
+    return _asymmetry_from_band_powers(band_powers, electrode_pairs)
 
 
 def compute_differential_entropy(
@@ -288,18 +280,35 @@ def extract_all_features(
     
     features = []
     
-    # Band powers (relative)
-    band_powers = compute_band_powers(data, sampling_rate, bands, relative=True)
+    # Compute PSD once and derive both relative band powers and raw alpha asymmetry
+    freqs, psd = compute_psd(data, sampling_rate)
+    freq_resolution = freqs[1] - freqs[0]
+    total_power = np.trapz(psd, dx=freq_resolution, axis=-1)
+
+    raw_band_powers = {}
+    for band_name, (low, high) in bands.items():
+        idx = np.where((freqs >= low) & (freqs <= high))[0]
+        if len(idx) == 0:
+            raw_band_powers[band_name] = np.zeros(psd.shape[:-1])
+        else:
+            raw_band_powers[band_name] = np.trapz(psd[..., idx], dx=freq_resolution, axis=-1)
+
     for band_name in sorted(bands.keys()):
-        features.extend(band_powers[band_name].flatten())
-    
+        rel_power = raw_band_powers[band_name] / (total_power + 1e-10)
+        features.extend(rel_power.flatten())
+
     # Differential entropy
     de_features = compute_differential_entropy(data, sampling_rate, bands)
     for band_name in sorted(bands.keys()):
         features.extend(de_features[band_name].flatten())
-    
-    # Alpha asymmetry (frontal)
-    asymmetry = compute_asymmetry(data, sampling_rate)
+
+    # Alpha asymmetry (frontal) — reuse raw alpha power when present
+    if "alpha" in raw_band_powers:
+        asymmetry = _asymmetry_from_band_powers(
+            {"alpha": raw_band_powers["alpha"]}, [(0, 1), (3, 5), (2, 6)]
+        )
+    else:
+        asymmetry = compute_asymmetry(data, sampling_rate)
     features.extend(asymmetry.get("alpha", [0.0]))
-    
+
     return np.array(features)

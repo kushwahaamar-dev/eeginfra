@@ -5,7 +5,7 @@ Defines hyperparameters, model configs, and training settings.
 """
 
 from dataclasses import dataclass, field
-from typing import List, Tuple, Optional
+from typing import List
 
 
 @dataclass

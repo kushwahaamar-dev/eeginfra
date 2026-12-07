@@ -6,7 +6,7 @@ Provides comprehensive input validation for data, configs, and models.
 
 import torch
 import numpy as np
-from typing import Union, Optional, Tuple, List, Any
+from typing import Union, Optional, List, Any
 from pathlib import Path
 
 from neuroformer.utils.exceptions import (
@@ -157,7 +157,7 @@ def validate_labels(
         )
     
     # Check valid range
-    if labels.min() < 0 or labels.max() >= num_classes:
+    if labels.numel() > 0 and (labels.min() < 0 or labels.max() >= num_classes):
         raise DataValidationError(
             f"Invalid label values in {name}",
             expected=f"0 to {num_classes - 1}",
@@ -212,6 +212,13 @@ def validate_config(config: Any) -> None:
             value=config.d_model
         )
     
+    if config.n_heads <= 0:
+        raise ModelConfigError(
+            "n_heads must be positive",
+            param="n_heads",
+            value=config.n_heads
+        )
+
     if config.d_model % config.n_heads != 0:
         raise ModelConfigError(
             "d_model must be divisible by n_heads",
@@ -335,7 +342,7 @@ def validate_sampling_rate(rate: int, min_rate: int = 64, max_rate: int = 2048) 
     Raises:
         DataValidationError: If rate is invalid
     """
-    if not isinstance(rate, int):
+    if isinstance(rate, bool) or not isinstance(rate, int):
         raise DataValidationError(
             "Sampling rate must be integer",
             expected="int",
