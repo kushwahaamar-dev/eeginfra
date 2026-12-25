@@ -183,8 +183,8 @@ class MNELoader:
                 eog_indices = []
                 try:
                     eog_indices, _ = ica.find_bads_eog(raw, verbose=False)
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.warning(f"EOG artifact detection failed, no ICA components removed: {e}")
                 
                 if eog_indices:
                     ica.exclude = eog_indices[:2]  # Exclude at most 2 components

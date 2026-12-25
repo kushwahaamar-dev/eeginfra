@@ -73,7 +73,7 @@ def plot_topomap(
     else:
         norm_values = (values - vmin) / (vmax - vmin)
     
-    colormap = plt.cm.get_cmap(cmap)
+    colormap = plt.get_cmap(cmap)
     
     for i, name in enumerate(electrode_names[:len(values)]):
         if name in ELECTRODE_POSITIONS_2D:

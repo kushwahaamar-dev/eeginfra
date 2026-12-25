@@ -87,6 +87,10 @@ class BalancedBatchSampler(Sampler):
         
         unique_classes = np.unique(labels)
         self.num_classes = len(unique_classes)
+        if batch_size < self.num_classes:
+            raise ValueError(
+                f"batch_size ({batch_size}) must be at least the number of classes ({self.num_classes})"
+            )
         self.samples_per_class = batch_size // self.num_classes
         
         self.class_to_indices = {}

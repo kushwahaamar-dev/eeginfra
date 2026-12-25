@@ -135,10 +135,13 @@ def measure_memory_usage(
     torch.cuda.empty_cache()
     gc.collect()
     
+    # baseline must be read before the weights are on the GPU
+    model = model.cpu()
+    baseline = torch.cuda.memory_allocated() / (1024 ** 2)
+    
     model = model.to(device)
     model.eval()
-    
-    baseline = torch.cuda.memory_allocated() / (1024 ** 2)
+    weights = torch.cuda.memory_allocated() / (1024 ** 2)
     
     dummy_input = torch.randn(input_shape, device=device)
     
@@ -153,7 +156,7 @@ def measure_memory_usage(
         'baseline_mb': baseline,
         'peak_mb': peak,
         'current_mb': current,
-        'model_mb': current - baseline,
+        'model_mb': weights - baseline,
     }
 
 

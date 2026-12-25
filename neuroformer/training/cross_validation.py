@@ -144,10 +144,11 @@ class StratifiedSubjectKFold:
         # Distribute subjects across folds, balancing labels
         folds = [[] for _ in range(self.n_folds)]
         
+        next_fold = 0
         for label in sorted(label_subjects.keys()):
-            subjects = label_subjects[label]
-            for i, subj in enumerate(subjects):
-                folds[i % self.n_folds].append(subj)
+            for subj in label_subjects[label]:
+                folds[next_fold % self.n_folds].append(subj)
+                next_fold += 1
         
         for fold_idx in range(self.n_folds):
             test_mask = np.isin(subject_ids, folds[fold_idx])

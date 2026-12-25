@@ -36,12 +36,14 @@ class WeightedEnsemble(nn.Module):
         Args:
             models: List of trained models
             weights: Optional model weights (uniform if None)
-            strategy: 'soft_vote', 'hard_vote', or 'stacking'
+            strategy: 'soft_vote', 'hard_vote', or 'logit_average'
         """
         super().__init__()
         
         self.models = nn.ModuleList(models)
         self.n_models = len(models)
+        if strategy not in ('soft_vote', 'hard_vote', 'logit_average'):
+            raise ValueError(f"Unknown ensemble strategy: {strategy!r}")
         self.strategy = strategy
         
         if weights is None:
@@ -88,7 +90,7 @@ class WeightedEnsemble(nn.Module):
                     logits[b, predictions[m, b]] += self.weights[m]
                     
         else:
-            # Weighted average of logits; also the fallback for unrecognised strategies
+            # Weighted average of logits
             logits = (stacked * self.weights.view(-1, 1, 1)).sum(dim=0)
         
         return {
@@ -134,7 +136,7 @@ class WeightedEnsemble(nn.Module):
         
         for path in checkpoint_paths:
             model = model_class(**model_kwargs)
-            checkpoint = torch.load(path, map_location=device)
+            checkpoint = torch.load(path, map_location=device, weights_only=True)
             model.load_state_dict(checkpoint['model_state_dict'])
             model.eval()
             models.append(model)
@@ -178,7 +180,7 @@ class SnapshotEnsemble:
         Returns:
             List of learning rates per epoch
         """
-        epochs_per_cycle = total_epochs // self.n_cycles
+        epochs_per_cycle = max(1, total_epochs // self.n_cycles)
         lrs = []
         
         for epoch in range(total_epochs):
@@ -310,7 +312,7 @@ class ModelRegistry:
             raise FileNotFoundError(f"Model not found: {model_path}")
         
         model = model_class(**model_kwargs)
-        checkpoint = torch.load(model_path, map_location=device)
+        checkpoint = torch.load(model_path, map_location=device, weights_only=True)
         model.load_state_dict(checkpoint['model_state_dict'])
         
         with open(model_dir / 'metadata.json') as f:

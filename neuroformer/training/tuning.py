@@ -137,8 +137,10 @@ class GridSearch(_BaseSearcher):
         """Run grid search."""
         keys = list(self.search_space.keys())
         combinations = list(itertools.product(*self.search_space.values()))
-        if max_trials:
-            combinations = combinations[:max_trials]
+        if max_trials and max_trials < len(combinations):
+            # a prefix of the product only varies the trailing parameters
+            picked = sorted(random.Random(0).sample(range(len(combinations)), max_trials))
+            combinations = [combinations[i] for i in picked]
 
         total = len(combinations)
         logger.info(f"Grid Search: {total} combinations")

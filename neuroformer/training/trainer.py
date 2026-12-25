@@ -92,7 +92,7 @@ class Trainer:
         optimizer: torch.optim.Optimizer,
         criterion: Optional[nn.Module] = None,
         scheduler: Optional[object] = None,
-        device: str = 'cuda',
+        device: str = 'auto',
         checkpoint_dir: str = './checkpoints',
         class_names: Optional[List[str]] = None
     ):
@@ -102,10 +102,12 @@ class Trainer:
             optimizer: Optimizer
             criterion: Loss function (defaults to CombinedLoss)
             scheduler: Learning rate scheduler
-            device: 'cuda' or 'cpu'
+            device: 'cuda', 'cpu' or 'auto' (cuda if available)
             checkpoint_dir: Directory for saving checkpoints
             class_names: Names of classes for metrics
         """
+        if device == 'auto':
+            device = 'cuda' if torch.cuda.is_available() else 'cpu'
         self.model = model.to(device)
         self.optimizer = optimizer
         self.criterion = criterion or CombinedLoss()

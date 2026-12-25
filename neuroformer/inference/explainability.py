@@ -97,7 +97,7 @@ class AttentionVisualizer:
             if name in ELECTRODE_POSITIONS_2D:
                 x, y = ELECTRODE_POSITIONS_2D[name]
                 
-                color = plt.cm.get_cmap(cmap)(scores_norm[i])
+                color = plt.get_cmap(cmap)(scores_norm[i])
                 circle = plt.Circle((x, y), 0.04, color=color, ec='black', linewidth=1)
                 ax.add_patch(circle)
                 

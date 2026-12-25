@@ -152,6 +152,14 @@ def run_training(args):
 
 def run_pretraining(args):
     """Run self-supervised pretraining."""
+    import numpy as np
+    import pandas as pd
+    import torch
+    from torch.utils.data import DataLoader, TensorDataset
+    from neuroformer.models import NeuroFormer
+    from neuroformer.pretraining import ContrastivePretrainer, MaskedPretrainer
+    from neuroformer.config import NeuroFormerConfig
+    
     print("=" * 50)
     print("NeuroFormer Self-Supervised Pretraining")
     print("=" * 50)
@@ -159,8 +167,53 @@ def run_pretraining(args):
     print(f"Data: {args.data}")
     print(f"Epochs: {args.epochs}")
     
-    # Implementation would go here
-    print("\n[Pretraining implementation - loads unlabeled data and runs SSL]")
+    config = NeuroFormerConfig()
+    device = 'cuda' if torch.cuda.is_available() else 'cpu'
+    num_bands = 5
+    
+    df = pd.read_csv(args.data)
+    df = df.drop(columns=[c for c in ('label',) if c in df.columns])
+    values = df.select_dtypes(include=[np.number]).values.astype(np.float32)
+    expected = num_bands * config.num_electrodes
+    if values.shape[1] < expected:
+        raise SystemExit(f"Expected at least {expected} numeric feature columns, found {values.shape[1]}")
+    features = values[:, :expected].reshape(len(values), num_bands, config.num_electrodes)
+    loader = DataLoader(TensorDataset(torch.tensor(features)), batch_size=64, shuffle=True)
+    
+    model = NeuroFormer(
+        num_electrodes=config.num_electrodes,
+        num_classes=config.num_classes,
+        d_model=config.d_model,
+        n_heads=config.n_heads,
+        n_transformer_layers=config.n_layers,
+        dropout=config.dropout
+    )
+    
+    methods = ['contrastive', 'masked'] if args.method == 'both' else [args.method]
+    for method in methods:
+        if method == 'contrastive':
+            pretrainer = ContrastivePretrainer(encoder=model, d_model=config.d_model)
+        else:
+            pretrainer = MaskedPretrainer(
+                encoder=model,
+                d_model=config.d_model,
+                num_electrodes=config.num_electrodes,
+                num_bands=num_bands
+            )
+        pretrainer = pretrainer.to(device)
+        optimizer = torch.optim.Adam(pretrainer.parameters(), lr=1e-4)
+        for epoch in range(1, args.epochs + 1):
+            total_loss = sum(pretrainer.pretrain_step(batch[0].to(device), optimizer) for batch in loader)
+            print(f"[{method}] Epoch {epoch}/{args.epochs} - Loss: {total_loss / len(loader):.4f}")
+    
+    out_dir = Path(args.output)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_path = out_dir / 'pretrained_neuroformer.pth'
+    torch.save({
+        'model_state_dict': model.state_dict(),
+        'pretrain_epochs': args.epochs * len(methods)
+    }, out_path)
+    print(f"\n✓ Saved pretrained weights to {out_path}")
 
 
 def run_prediction(args):
@@ -277,7 +330,8 @@ def show_info(args):
         checkpoint = torch.load(args.model, map_location='cpu')
         print(f"\nCheckpoint: {args.model}")
         print(f"  Epoch: {checkpoint.get('epoch', 'N/A')}")
-        print(f"  Best Val Acc: {checkpoint.get('best_val_acc', 'N/A'):.4f}")
+        best_val_acc = checkpoint.get('best_val_acc')
+        print(f"  Best Val Acc: {'N/A' if best_val_acc is None else format(best_val_acc, '.4f')}")
 
 
 if __name__ == '__main__':

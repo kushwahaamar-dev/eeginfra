@@ -95,7 +95,7 @@ class Predictor:
         
         data = data.to(self.device)
         
-        if self.precision == 'fp16':
+        if self.precision == 'fp16' and self.device == 'cuda':
             data = data.half()
         else:
             data = data.float()

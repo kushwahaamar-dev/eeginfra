@@ -8,6 +8,8 @@ import numpy as np
 from scipy import signal
 from typing import Dict, Tuple, Optional, List
 
+from neuroformer.preprocessing.filters import bandpass_filter
+
 
 # Standard frequency bands for EEG analysis
 FREQ_BANDS = {
@@ -237,8 +239,6 @@ def compute_differential_entropy(
     """
     if bands is None:
         bands = FREQ_BANDS
-    
-    from neuroformer.preprocessing.filters import bandpass_filter
     
     de_features = {}
     

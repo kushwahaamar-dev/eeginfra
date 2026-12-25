@@ -194,7 +194,7 @@ class EEGDataModule:
         val_ratio: float,
         random_state: int
     ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Random stratified split."""
+        """Random split."""
         rng = np.random.default_rng(random_state)
         indices = np.arange(n_samples)
         rng.shuffle(indices)
