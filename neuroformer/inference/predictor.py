@@ -9,7 +9,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 import numpy as np
 from typing import Union, Dict, List, Optional, Tuple
-from pathlib import Path
+from neuroformer.config import DataConfig
 
 
 class Predictor:
@@ -20,19 +20,10 @@ class Predictor:
     - Automatic batching for large datasets
     - GPU acceleration
     - Optional FP16 inference
-    - Probability calibration
     """
     
     # Class names for psychiatric disorders
-    CLASS_NAMES = [
-        "Healthy",
-        "Addictive Disorder",
-        "Anxiety Disorder",
-        "Mood Disorder",
-        "Obsessive Compulsive Disorder",
-        "Schizophrenia",
-        "Trauma and Stress Related Disorder"
-    ]
+    CLASS_NAMES = DataConfig().class_names
     
     def __init__(
         self,

@@ -116,11 +116,9 @@ class LabelSmoothingLoss(nn.Module):
         """
         log_probs = F.log_softmax(inputs, dim=-1)
         
-        # Create smoothed labels
         smooth_labels = torch.full_like(log_probs, self.smoothing / (self.num_classes - 1))
         smooth_labels.scatter_(1, targets.unsqueeze(1), self.confidence)
         
-        # KL divergence
         loss = -torch.sum(smooth_labels * log_probs, dim=-1)
         
         if self.reduction == 'mean':
@@ -133,10 +131,7 @@ class LabelSmoothingLoss(nn.Module):
 
 class CombinedLoss(nn.Module):
     """
-    Combined loss with multiple objectives.
-    
-    Supports combining classification loss with auxiliary losses
-    like center loss for better feature clustering.
+    Combined loss averaging focal and label-smoothing terms.
     """
     
     def __init__(
@@ -195,76 +190,4 @@ class CombinedLoss(nn.Module):
         if self.use_smoothing:
             losses.append(self.smoothing(logits, targets))
         
-        if len(losses) == 0:
-            return self.ce(logits, targets)
-        
         return sum(losses) / len(losses)
-
-
-class CenterLoss(nn.Module):
-    """
-    Center Loss for learning discriminative features.
-    
-    Minimizes intra-class variation by penalizing distance
-    from class centers in feature space.
-    """
-    
-    def __init__(
-        self,
-        num_classes: int,
-        feature_dim: int,
-        alpha: float = 0.5
-    ):
-        """
-        Args:
-            num_classes: Number of classes
-            feature_dim: Dimension of feature vectors
-            alpha: Learning rate for center updates
-        """
-        super().__init__()
-        self.num_classes = num_classes
-        self.feature_dim = feature_dim
-        self.alpha = alpha
-        
-        # Initialize centers
-        self.centers = nn.Parameter(
-            torch.randn(num_classes, feature_dim),
-            requires_grad=False
-        )
-    
-    def forward(
-        self,
-        features: torch.Tensor,
-        targets: torch.Tensor
-    ) -> torch.Tensor:
-        """
-        Compute center loss.
-        
-        Args:
-            features: Feature vectors (batch, feature_dim)
-            targets: Class labels (batch,)
-            
-        Returns:
-            Center loss value
-        """
-        batch_size = features.size(0)
-        
-        # Get centers for each sample's class
-        centers_batch = self.centers[targets]
-        
-        # Compute distances
-        loss = (features - centers_batch).pow(2).sum() / (2 * batch_size)
-        
-        # Update centers (only during training)
-        if self.training:
-            diff = centers_batch - features
-            
-            # Count samples per class
-            unique_labels, counts = torch.unique(targets, return_counts=True)
-            
-            for label, count in zip(unique_labels, counts):
-                mask = targets == label
-                center_diff = diff[mask].mean(dim=0)
-                self.centers.data[label] -= self.alpha * center_diff
-        
-        return loss

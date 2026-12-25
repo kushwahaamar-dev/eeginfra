@@ -11,14 +11,12 @@ This script demonstrates the full training pipeline:
 
 import numpy as np
 import torch
-from torch.utils.data import DataLoader
 
 # Import NeuroFormer components
 from neuroformer import NeuroFormerConfig
 from neuroformer.models import NeuroFormer
-from neuroformer.data import EEGDataset, EEGDataModule
+from neuroformer.data import EEGDataModule
 from neuroformer.training import Trainer, CombinedLoss
-from neuroformer.training.metrics import compute_all_metrics
 
 
 def generate_synthetic_data(n_samples: int = 1000, n_electrodes: int = 19, n_bands: int = 5, n_classes: int = 7):

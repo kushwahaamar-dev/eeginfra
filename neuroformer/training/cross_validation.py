@@ -258,9 +258,6 @@ class LeaveOneSubjectOut:
     rigorous evaluation for generalization.
     """
     
-    def __init__(self):
-        pass
-    
     def split(
         self,
         subject_ids: np.ndarray,

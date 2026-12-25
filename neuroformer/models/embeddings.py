@@ -60,28 +60,6 @@ class PositionalEncoding(nn.Module):
         return self.dropout(x)
 
 
-class LearnedPositionalEncoding(nn.Module):
-    """
-    Learnable positional encoding.
-    
-    Can adapt to data-specific patterns during training.
-    """
-    
-    def __init__(
-        self,
-        d_model: int,
-        max_len: int = 5000,
-        dropout: float = 0.1
-    ):
-        super().__init__()
-        self.dropout = nn.Dropout(p=dropout)
-        self.pe = nn.Parameter(torch.randn(1, max_len, d_model) * 0.02)
-    
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        x = x + self.pe[:, :x.size(1), :]
-        return self.dropout(x)
-
-
 class ElectrodeEmbedding(nn.Module):
     """
     Electrode-specific learned embeddings.
@@ -135,12 +113,7 @@ class ElectrodeEmbedding(nn.Module):
     
     def _get_default_positions(self) -> torch.Tensor:
         """Get default electrode positions from 10-20 system."""
-        electrode_names = [
-            "Fp1", "Fp2", "F7", "F3", "Fz", "F4", "F8",
-            "T3", "C3", "Cz", "C4", "T4",
-            "T5", "P3", "Pz", "P4", "T6",
-            "O1", "O2"
-        ]
+        electrode_names = list(self.ELECTRODE_POSITIONS)
         
         positions = []
         for i in range(self.num_electrodes):
@@ -226,47 +199,3 @@ class BandEmbedding(nn.Module):
         freq_features = self.freq_proj(self.freq_ranges_buf[band_indices])
         
         return embeddings + freq_features
-
-
-class PatchEmbedding(nn.Module):
-    """
-    Convert EEG signals into patch embeddings.
-    
-    Similar to Vision Transformer, divides the temporal signal into patches.
-    """
-    
-    def __init__(
-        self,
-        num_electrodes: int,
-        patch_size: int,
-        d_model: int
-    ):
-        """
-        Args:
-            num_electrodes: Number of EEG channels
-            patch_size: Size of each temporal patch
-            d_model: Output embedding dimension
-        """
-        super().__init__()
-        self.patch_size = patch_size
-        self.proj = nn.Linear(num_electrodes * patch_size, d_model)
-    
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        """
-        Create patch embeddings from EEG data.
-        
-        Args:
-            x: EEG data of shape (batch, n_channels, n_samples)
-            
-        Returns:
-            Patch embeddings of shape (batch, n_patches, d_model)
-        """
-        batch_size, n_channels, n_samples = x.shape
-        n_patches = n_samples // self.patch_size
-        
-        # Reshape into patches: (batch, n_patches, n_channels * patch_size)
-        x = x[:, :, :n_patches * self.patch_size]
-        x = x.reshape(batch_size, n_channels, n_patches, self.patch_size)
-        x = x.permute(0, 2, 1, 3).reshape(batch_size, n_patches, -1)
-        
-        return self.proj(x)

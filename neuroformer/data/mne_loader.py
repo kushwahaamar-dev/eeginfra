@@ -10,18 +10,14 @@ from pathlib import Path
 from typing import Optional, Dict, List, Tuple
 import warnings
 
+from neuroformer.config import DataConfig
 from neuroformer.utils.logging import get_logger
 from neuroformer.utils.exceptions import DataValidationError
 
 logger = get_logger(__name__)
 
 
-STANDARD_10_20 = [
-    'Fp1', 'Fp2', 'F7', 'F3', 'Fz', 'F4', 'F8',
-    'T3', 'C3', 'Cz', 'C4', 'T4',
-    'T5', 'P3', 'Pz', 'P4', 'T6',
-    'O1', 'O2'
-]
+STANDARD_10_20 = DataConfig().electrode_names
 
 SUPPORTED_FORMATS = ['.edf', '.bdf', '.fif', '.set', '.vhdr', '.cnt', '.gdf']
 

@@ -13,7 +13,6 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader, TensorDataset
 
-from neuroformer import NeuroFormerConfig
 from neuroformer.models import NeuroFormer
 from neuroformer.pretraining import ContrastivePretrainer, MaskedPretrainer
 

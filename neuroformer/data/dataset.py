@@ -9,7 +9,6 @@ from torch.utils.data import Dataset, DataLoader
 import numpy as np
 import pandas as pd
 from typing import Optional, Tuple, List
-from pathlib import Path
 
 
 class EEGDataset(Dataset):

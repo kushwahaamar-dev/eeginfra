@@ -22,22 +22,16 @@ class MaskedSignalModeling(nn.Module):
     def __init__(
         self,
         mask_ratio: float = 0.15,
-        mask_length: int = 1,
-        replace_with_noise: float = 0.1,
-        replace_with_random: float = 0.1
+        mask_length: int = 1
     ):
         """
         Args:
             mask_ratio: Proportion of positions to mask
             mask_length: Length of each masked span
-            replace_with_noise: Probability of replacing with noise instead of zero
-            replace_with_random: Probability of replacing with random value
         """
         super().__init__()
         self.mask_ratio = mask_ratio
         self.mask_length = mask_length
-        self.replace_with_noise = replace_with_noise
-        self.replace_with_random = replace_with_random
     
     def create_mask(
         self,
@@ -70,11 +64,6 @@ class MaskedSignalModeling(nn.Module):
         
         # Apply mask
         masked_x = x.clone()
-        
-        if x.dim() == 3:
-            mask_expanded = mask.unsqueeze(-1).expand_as(x)
-        else:
-            mask_expanded = mask
         
         # 80% zero, 10% noise, 10% random
         rand_vals = torch.rand(batch_size, device=device)
@@ -224,59 +213,3 @@ class MaskedPretrainer(nn.Module):
         loss.backward()
         optimizer.step()
         return loss.item()
-
-
-class CombinedPretrainer(nn.Module):
-    """
-    Combined contrastive + masked pretraining.
-    
-    Uses both objectives for richer representations.
-    """
-    
-    def __init__(
-        self,
-        encoder: nn.Module,
-        d_model: int = 256,
-        num_electrodes: int = 19,
-        num_bands: int = 5,
-        contrastive_weight: float = 1.0,
-        masked_weight: float = 0.5
-    ):
-        super().__init__()
-        
-        from neuroformer.pretraining.contrastive import ContrastivePretrainer
-        
-        self.contrastive = ContrastivePretrainer(encoder, d_model)
-        self.masked = MaskedPretrainer(encoder, d_model, num_electrodes, num_bands)
-        
-        self.contrastive_weight = contrastive_weight
-        self.masked_weight = masked_weight
-    
-    def forward(
-        self,
-        x: torch.Tensor,
-        coherence: Optional[torch.Tensor] = None
-    ) -> Tuple[torch.Tensor, dict]:
-        """
-        Combined forward pass.
-        
-        Returns:
-            Tuple of (total_loss, dict with individual losses)
-        """
-        # Contrastive loss
-        contrastive_loss, _ = self.contrastive(x, coherence)
-        
-        # Masked loss
-        masked_loss, _, _ = self.masked(x, coherence)
-        
-        # Combined loss
-        total_loss = (
-            self.contrastive_weight * contrastive_loss +
-            self.masked_weight * masked_loss
-        )
-        
-        return total_loss, {
-            'contrastive': contrastive_loss.item(),
-            'masked': masked_loss.item(),
-            'total': total_loss.item()
-        }

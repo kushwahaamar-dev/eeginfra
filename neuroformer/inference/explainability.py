@@ -10,6 +10,8 @@ import numpy as np
 import matplotlib.pyplot as plt
 from typing import Optional, Dict, Tuple
 
+from neuroformer.viz import ELECTRODE_NAMES, ELECTRODE_POSITIONS_2D
+
 
 class AttentionVisualizer:
     """
@@ -18,25 +20,6 @@ class AttentionVisualizer:
     Helps understand which electrodes and time points
     the model focuses on for predictions.
     """
-    
-    # 10-20 electrode positions for visualization
-    ELECTRODE_POSITIONS = {
-        "Fp1": (0.31, 0.93), "Fp2": (0.69, 0.93),
-        "F7": (0.15, 0.75), "F3": (0.35, 0.75),
-        "Fz": (0.5, 0.75), "F4": (0.65, 0.75), "F8": (0.85, 0.75),
-        "T3": (0.05, 0.5), "C3": (0.3, 0.5),
-        "Cz": (0.5, 0.5), "C4": (0.7, 0.5), "T4": (0.95, 0.5),
-        "T5": (0.15, 0.25), "P3": (0.35, 0.25),
-        "Pz": (0.5, 0.25), "P4": (0.65, 0.25), "T6": (0.85, 0.25),
-        "O1": (0.35, 0.07), "O2": (0.65, 0.07),
-    }
-    
-    ELECTRODE_NAMES = [
-        "Fp1", "Fp2", "F7", "F3", "Fz", "F4", "F8",
-        "T3", "C3", "Cz", "C4", "T4",
-        "T5", "P3", "Pz", "P4", "T6",
-        "O1", "O2"
-    ]
     
     def __init__(self, model: nn.Module, device: str = 'cpu'):
         """
@@ -114,11 +97,9 @@ class AttentionVisualizer:
             scores_norm = np.ones_like(scores) * 0.5
         
         # Plot electrodes
-        positions = []
-        for i, name in enumerate(self.ELECTRODE_NAMES[:len(importance_scores)]):
-            if name in self.ELECTRODE_POSITIONS:
-                x, y = self.ELECTRODE_POSITIONS[name]
-                positions.append((x, y))
+        for i, name in enumerate(ELECTRODE_NAMES[:len(importance_scores)]):
+            if name in ELECTRODE_POSITIONS_2D:
+                x, y = ELECTRODE_POSITIONS_2D[name]
                 
                 color = plt.cm.get_cmap(cmap)(scores_norm[i])
                 circle = plt.Circle((x, y), 0.04, color=color, ec='black', linewidth=1)

@@ -7,8 +7,10 @@ Provides model ensembling strategies for improved accuracy and robustness.
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+import json
 import numpy as np
 from typing import List, Dict, Optional, Tuple
+from datetime import datetime
 from pathlib import Path
 
 from neuroformer.utils.logging import get_logger
@@ -86,7 +88,7 @@ class WeightedEnsemble(nn.Module):
                     logits[b, predictions[m, b]] += self.weights[m]
                     
         else:
-            # Simple average
+            # Weighted average of logits; also the fallback for unrecognised strategies
             logits = (stacked * self.weights.view(-1, 1, 1)).sum(dim=0)
         
         return {
@@ -230,14 +232,12 @@ class ModelRegistry:
         self.models = self._load_registry()
     
     def _load_registry(self) -> Dict:
-        import json
         if self.registry_file.exists():
             with open(self.registry_file) as f:
                 return json.load(f)
         return {}
     
     def _save_registry(self):
-        import json
         with open(self.registry_file, 'w') as f:
             json.dump(self.models, f, indent=2)
     
@@ -264,9 +264,6 @@ class ModelRegistry:
         Returns:
             Path to saved model
         """
-        import json
-        from datetime import datetime
-        
         model_dir = self.registry_dir / name / version
         model_dir.mkdir(parents=True, exist_ok=True)
         
@@ -316,7 +313,6 @@ class ModelRegistry:
         checkpoint = torch.load(model_path, map_location=device)
         model.load_state_dict(checkpoint['model_state_dict'])
         
-        import json
         with open(model_dir / 'metadata.json') as f:
             metadata = json.load(f)
         
