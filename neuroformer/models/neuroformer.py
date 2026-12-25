@@ -133,7 +133,6 @@ class NeuroFormer(nn.Module):
         self.d_model = d_model
         self.use_band_specific_gnn = use_band_specific_gnn
         
-        # Embeddings
         self.electrode_embedding = ElectrodeEmbedding(num_electrodes, d_model)
         self.band_embedding = BandEmbedding(d_model, num_bands)
         
@@ -175,10 +174,8 @@ class NeuroFormer(nn.Module):
             use_efficient_attn=use_efficient_attn
         )
         
-        # Fusion layer
         self.fusion = SpatioTemporalFusion(d_model, n_heads, dropout)
         
-        # Classification head
         self.classifier = nn.Sequential(
             nn.Linear(d_model, d_model),
             nn.GELU(),
@@ -189,7 +186,6 @@ class NeuroFormer(nn.Module):
             nn.Linear(d_model // 2, num_classes)
         )
         
-        # Initialize weights
         self._init_weights()
     
     def _init_weights(self):
@@ -267,10 +263,8 @@ class NeuroFormer(nn.Module):
         temporal_input = projected.reshape(batch_size, self.num_bands * self.num_electrodes, self.d_model)
         temporal_features, attn_weights = self.temporal_transformer(temporal_input)
         
-        # === Fusion ===
         fused_features = self.fusion(spatial_features, temporal_features)
         
-        # === Classification ===
         logits = self.classifier(fused_features)
         
         output = {'logits': logits}
@@ -337,10 +331,8 @@ class NeuroFormerLite(nn.Module):
         self.num_electrodes = num_electrodes
         self.num_bands = num_bands
         
-        # Simple input embedding
         self.input_embed = nn.Linear(num_electrodes * num_bands, d_model)
         
-        # Single transformer layer
         self.transformer = TemporalTransformer(
             d_model=d_model,
             n_heads=n_heads,
@@ -350,7 +342,6 @@ class NeuroFormerLite(nn.Module):
             use_efficient_attn=True
         )
         
-        # Classifier
         self.classifier = nn.Sequential(
             nn.Linear(d_model, d_model),
             nn.GELU(),
@@ -361,17 +352,13 @@ class NeuroFormerLite(nn.Module):
     def forward(self, band_powers: torch.Tensor) -> Dict[str, torch.Tensor]:
         batch_size = band_powers.size(0)
         
-        # Flatten input
         x = band_powers.view(batch_size, -1)  # (batch, num_bands * num_electrodes)
         
-        # Embed
         x = self.input_embed(x).unsqueeze(1)  # (batch, 1, d_model)
         
-        # Transform
         x, _ = self.transformer(x)
         x = x.squeeze(1)  # (batch, d_model)
         
-        # Classify
         logits = self.classifier(x)
         
         return {'logits': logits}

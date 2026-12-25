@@ -95,12 +95,10 @@ def main():
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
     print(f"Device: {device}")
     
-    # Generate unlabeled data
     print("\n1. Generating unlabeled data...")
     unlabeled_data = generate_unlabeled_data(n_samples=2000)
     print(f"   Data shape: {unlabeled_data.shape}")
     
-    # Create model
     print("\n2. Creating NeuroFormer model...")
     model = NeuroFormer(
         num_electrodes=19,
@@ -117,7 +115,6 @@ def main():
     # Option 2: Masked pretraining (can be done after or instead of contrastive)
     model = pretrain_masked(model, unlabeled_data, epochs=5, device=device)
     
-    # Save pretrained weights
     print("\n" + "=" * 50)
     print("Saving pretrained model...")
     torch.save({

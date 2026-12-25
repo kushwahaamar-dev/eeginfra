@@ -18,9 +18,7 @@ __author__ = "Amar Kushwaha"
 
 from neuroformer.config import NeuroFormerConfig, DataConfig, InferenceConfig
 
-# Lazy imports for performance
 def __getattr__(name: str):
-    """Lazy import for heavy modules."""
     if name == "NeuroFormer":
         from neuroformer.models.neuroformer import NeuroFormer
         return NeuroFormer

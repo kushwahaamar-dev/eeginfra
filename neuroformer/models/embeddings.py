@@ -33,7 +33,6 @@ class PositionalEncoding(nn.Module):
         super().__init__()
         self.dropout = nn.Dropout(p=dropout)
         
-        # Create positional encoding matrix
         pe = torch.zeros(max_len, d_model)
         position = torch.arange(0, max_len, dtype=torch.float).unsqueeze(1)
         div_term = torch.exp(
@@ -100,14 +99,11 @@ class ElectrodeEmbedding(nn.Module):
         self.d_model = d_model
         self.use_positions = use_positions
         
-        # Learned electrode embeddings
         self.electrode_embeddings = nn.Embedding(num_electrodes, d_model)
         
         if use_positions:
-            # Position projection
             self.position_proj = nn.Linear(3, d_model)
             
-            # Register default positions
             positions = self._get_default_positions()
             self.register_buffer('positions', positions)
     

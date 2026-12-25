@@ -37,7 +37,6 @@ def measure_inference_time(
     
     dummy_input = torch.randn(input_shape, device=device)
     
-    # Warmup
     with torch.no_grad():
         for _ in range(n_warmup):
             _ = model(dummy_input)
@@ -46,7 +45,6 @@ def measure_inference_time(
     if device == 'cuda':
         torch.cuda.synchronize()
     
-    # Measure
     times = []
     with torch.no_grad():
         for _ in range(n_runs):
@@ -202,18 +200,15 @@ def benchmark_model(
     print(f"Running benchmark on {device}")
     print("=" * 50)
     
-    # Parameters
     params = count_parameters(model)
     print(f"\nParameters: {params['total']:,} ({params['size_mb']:.2f} MB)")
     
-    # Inference time
     print(f"\nInference Time (batch=1):")
     single_sample = measure_inference_time(model, (1, 5, 19), device=device)
     print(f"  Mean: {single_sample['mean_ms']:.3f}ms")
     print(f"  P95:  {single_sample['p95_ms']:.3f}ms")
     print(f"  Throughput: {single_sample['throughput_samples_per_sec']:.1f} samples/sec")
     
-    # Batch throughput
     print(f"\nBatch Throughput:")
     batch_results = measure_batch_throughput(model, batch_sizes, device=device)
     

@@ -82,21 +82,17 @@ class AttentionVisualizer:
         """
         fig, ax = plt.subplots(1, 1, figsize=figsize)
         
-        # Draw head outline
         head_circle = plt.Circle((0.5, 0.5), 0.45, fill=False, linewidth=2, color='black')
         ax.add_patch(head_circle)
         
-        # Draw nose indicator
         ax.plot([0.5, 0.5], [0.95, 1.0], 'k-', linewidth=2)
         
-        # Normalize scores
         scores = np.array(importance_scores)
         if scores.max() > scores.min():
             scores_norm = (scores - scores.min()) / (scores.max() - scores.min())
         else:
             scores_norm = np.ones_like(scores) * 0.5
         
-        # Plot electrodes
         for i, name in enumerate(ELECTRODE_NAMES[:len(importance_scores)]):
             if name in ELECTRODE_POSITIONS_2D:
                 x, y = ELECTRODE_POSITIONS_2D[name]
@@ -107,7 +103,6 @@ class AttentionVisualizer:
                 
                 ax.annotate(name, (x, y), ha='center', va='center', fontsize=8)
         
-        # Colorbar
         sm = plt.cm.ScalarMappable(cmap=cmap, norm=plt.Normalize(scores.min(), scores.max()))
         sm.set_array([])
         cbar = plt.colorbar(sm, ax=ax, fraction=0.046, pad=0.04)

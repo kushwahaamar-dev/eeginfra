@@ -12,7 +12,6 @@ This script demonstrates the full training pipeline:
 import numpy as np
 import torch
 
-# Import NeuroFormer components
 from neuroformer import NeuroFormerConfig
 from neuroformer.models import NeuroFormer
 from neuroformer.data import EEGDataModule
@@ -23,10 +22,8 @@ def generate_synthetic_data(n_samples: int = 1000, n_electrodes: int = 19, n_ban
     """Generate synthetic EEG data for demonstration."""
     np.random.seed(42)
     
-    # Generate random band powers
     features = np.random.randn(n_samples, n_bands, n_electrodes).astype(np.float32)
     
-    # Generate random labels
     labels = np.random.randint(0, n_classes, size=n_samples)
     
     # Add some class-specific patterns
@@ -43,7 +40,6 @@ def main():
     print("NeuroFormer Training Example")
     print("=" * 60)
     
-    # Configuration
     config = NeuroFormerConfig()
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
     print(f"Using device: {device}")
@@ -75,7 +71,6 @@ def main():
     print(f"   Val samples: {len(data_module.val_idx)}")
     print(f"   Test samples: {len(data_module.test_idx)}")
     
-    # Create model
     print("\n3. Creating NeuroFormer model...")
     model = NeuroFormer(
         num_electrodes=config.num_electrodes,
@@ -87,11 +82,9 @@ def main():
         dropout=0.1
     )
     
-    # Count parameters
     n_params = sum(p.numel() for p in model.parameters())
     print(f"   Total parameters: {n_params:,}")
     
-    # Setup training
     print("\n4. Setting up training...")
     optimizer = torch.optim.AdamW(
         model.parameters(),
@@ -119,7 +112,6 @@ def main():
         ]
     )
     
-    # Train
     print("\n5. Training model...")
     print("-" * 60)
     history = trainer.fit(

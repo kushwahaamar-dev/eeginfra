@@ -149,7 +149,6 @@ class StratifiedSubjectKFold:
             for i, subj in enumerate(subjects):
                 folds[i % self.n_folds].append(subj)
         
-        # Generate splits
         for fold_idx in range(self.n_folds):
             test_mask = np.isin(subject_ids, folds[fold_idx])
             train_indices = np.where(~test_mask)[0]
@@ -212,21 +211,16 @@ class CrossValidator:
         for fold_idx, (train_idx, test_idx) in enumerate(
             splitter.split(subject_ids, labels)
         ):
-            logger.info(f"\n{'='*50}")
             logger.info(f"Fold {fold_idx+1}/{self.n_folds}")
-            logger.info(f"{'='*50}")
             
-            # Split data
             X_train = features[train_idx]
             y_train = labels[train_idx]
             X_test = features[test_idx]
             y_test = labels[test_idx]
             
-            # Train
             model = self.model_class(**self.model_kwargs).to(self.device)
             model = train_fn(model, X_train, y_train, epochs)
             
-            # Evaluate
             metrics = eval_fn(model, X_test, y_test)
             
             for key, value in metrics.items():

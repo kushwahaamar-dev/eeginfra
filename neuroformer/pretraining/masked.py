@@ -53,16 +53,13 @@ class MaskedSignalModeling(nn.Module):
         # Determine number of masks
         n_masks = int(seq_len * self.mask_ratio / self.mask_length)
         
-        # Create mask
         mask = torch.zeros(batch_size, seq_len, dtype=torch.bool, device=device)
         
         for i in range(batch_size):
-            # Random starting positions
             starts = torch.randperm(max(1, seq_len - self.mask_length))[:n_masks]
             for start in starts:
                 mask[i, start:start + self.mask_length] = True
         
-        # Apply mask
         masked_x = x.clone()
         
         # 80% zero, 10% noise, 10% random
@@ -70,10 +67,8 @@ class MaskedSignalModeling(nn.Module):
         
         for i in range(batch_size):
             if rand_vals[i] < 0.8:
-                # Zero out
                 masked_x[i][mask[i]] = 0
             elif rand_vals[i] < 0.9:
-                # Add noise
                 noise = torch.randn_like(masked_x[i][mask[i]]) * x[i].std()
                 masked_x[i][mask[i]] = noise
             # else: keep original (10%)
@@ -169,26 +164,19 @@ class MaskedPretrainer(nn.Module):
         """
         batch_size = x.size(0)
         
-        # Flatten for masking
         x_flat = x.view(batch_size, -1)  # (batch, bands * electrodes)
         
-        # Create mask
         masked_x, mask = self.masker.create_mask(x_flat)
         
-        # Reshape back
         masked_x = masked_x.view(batch_size, self.num_bands, self.num_electrodes)
         
-        # Encode
         output = self.encoder(masked_x, coherence_matrices=coherence, return_features=True)
         features = output['features']
         
-        # Decode
         predictions = self.decoder(features)  # (batch, bands * electrodes)
         
-        # Compute loss
         loss = self.masker(x_flat, predictions, mask)
         
-        # Reshape predictions
         predictions = predictions.view(batch_size, self.num_bands, self.num_electrodes)
         
         return loss, predictions, mask

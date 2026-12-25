@@ -258,7 +258,6 @@ def permutation(
     n_samples = data.shape[-1]
     segment_len = n_samples // n_segments
     
-    # Split into segments
     segments = []
     for i in range(n_segments):
         start = i * segment_len
@@ -268,10 +267,8 @@ def permutation(
         else:
             segments.append(data[:, start:end])
     
-    # Shuffle
     rng.shuffle(segments)
     
-    # Concatenate
     if data.ndim == 1:
         return np.concatenate(segments)
     else:

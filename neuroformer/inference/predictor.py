@@ -129,15 +129,12 @@ class Predictor:
         if coherence is not None:
             coherence = self._prepare_input(coherence)
         
-        # Forward pass
         outputs = self.model(band_powers, coherence_matrices=coherence)
         logits = outputs['logits']
         
-        # Get predictions
         probabilities = F.softmax(logits, dim=-1)
         class_indices = probabilities.argmax(dim=-1)
         
-        # Convert to numpy
         class_indices = class_indices.cpu().numpy()
         probabilities = probabilities.cpu().numpy()
         
@@ -277,7 +274,6 @@ class RealTimePredictor(Predictor):
             if len(self.prediction_buffer) > self.buffer_size:
                 self.prediction_buffer.pop(0)
             
-            # Average probabilities
             avg_probs = np.mean(self.prediction_buffer, axis=0)
             smoothed_idx = avg_probs.argmax()
             

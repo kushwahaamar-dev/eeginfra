@@ -148,10 +148,8 @@ class TemporalTransformer(nn.Module):
         self.d_model = d_model
         self.n_layers = n_layers
         
-        # Positional encoding
         self.pos_encoder = PositionalEncoding(d_model, max_len, dropout)
         
-        # Transformer layers
         self.layers = nn.ModuleList([
             TransformerEncoderLayer(
                 d_model, n_heads, d_ff, dropout, use_efficient_attn
@@ -159,7 +157,6 @@ class TemporalTransformer(nn.Module):
             for _ in range(n_layers)
         ])
         
-        # Final layer norm
         self.norm = nn.LayerNorm(d_model)
     
     def forward(
@@ -179,18 +176,15 @@ class TemporalTransformer(nn.Module):
         Returns:
             Tuple of (output, list of attention weights per layer)
         """
-        # Add positional encoding
         x = self.pos_encoder(x)
         
         attentions = [] if return_attention else None
         
-        # Pass through transformer layers
         for layer in self.layers:
             x, attn = layer(x, mask, return_attention)
             if return_attention and attn is not None:
                 attentions.append(attn)
         
-        # Final normalization
         x = self.norm(x)
         
         return x, attentions

@@ -46,7 +46,6 @@ class MultiHeadSelfAttention(nn.Module):
         self.k_proj = nn.Linear(d_model, d_model, bias=bias)
         self.v_proj = nn.Linear(d_model, d_model, bias=bias)
         
-        # Output projection
         self.out_proj = nn.Linear(d_model, d_model, bias=bias)
         
         self.dropout = nn.Dropout(dropout)
@@ -72,7 +71,6 @@ class MultiHeadSelfAttention(nn.Module):
         """
         batch_size, seq_len, _ = x.shape
         
-        # Project to Q, K, V
         q = self.q_proj(x)
         k = self.k_proj(x)
         v = self.v_proj(x)
@@ -157,7 +155,6 @@ class CrossAttention(nn.Module):
         batch_size, seq_q, _ = query.shape
         seq_kv = key_value.size(1)
         
-        # Project
         q = self.q_proj(query)
         k = self.k_proj(key_value)
         v = self.v_proj(key_value)
@@ -240,7 +237,6 @@ class EfficientAttention(nn.Module):
         k = self.k_proj(x).view(batch_size, seq_len, self.n_heads, self.d_k).transpose(1, 2)
         v = self.v_proj(x).view(batch_size, seq_len, self.n_heads, self.d_k).transpose(1, 2)
         
-        # Apply feature map
         q_prime = self._phi(q)
         k_prime = self._phi(k)
         
@@ -249,7 +245,6 @@ class EfficientAttention(nn.Module):
         kv = torch.matmul(k_prime.transpose(-2, -1), v)  # (batch, n_heads, n_features, d_k)
         qkv = torch.matmul(q_prime, kv)  # (batch, n_heads, seq_len, d_k)
         
-        # Normalize
         normalizer = torch.matmul(q_prime, k_prime.sum(dim=-2, keepdim=True).transpose(-2, -1))
         out = qkv / (normalizer + 1e-6)
         

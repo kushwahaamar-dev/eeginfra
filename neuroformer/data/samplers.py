@@ -37,7 +37,6 @@ class SubjectAwareSampler(Sampler):
         self.shuffle = shuffle
         self.drop_last = drop_last
         
-        # Group indices by subject
         self.subject_to_indices = {}
         for idx, sid in enumerate(subject_ids):
             if sid not in self.subject_to_indices:
@@ -86,7 +85,6 @@ class BalancedBatchSampler(Sampler):
         self.labels = labels
         self.batch_size = batch_size
         
-        # Group indices by class
         unique_classes = np.unique(labels)
         self.num_classes = len(unique_classes)
         self.samples_per_class = batch_size // self.num_classes
@@ -151,7 +149,6 @@ class StratifiedSampler(Sampler):
                 np.random.shuffle(class_indices)
             indices_per_class.append(class_indices)
         
-        # Interleave classes
         max_len = max(len(idx) for idx in indices_per_class)
         all_indices = []
         

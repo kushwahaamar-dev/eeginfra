@@ -133,7 +133,6 @@ class MNELoader:
         
         raw = raw.copy()
         
-        # Pick EEG channels only
         raw.pick_types(eeg=True)
         logger.info(f"After EEG pick: {raw.info['nchan']} channels")
         
@@ -146,19 +145,16 @@ class MNELoader:
         if available:
             raw.pick_channels(available, ordered=True)
         
-        # Re-reference
         if self.reference == 'average':
             raw.set_eeg_reference('average', projection=True, verbose=False)
             raw.apply_proj()
         elif self.reference != 'none':
             raw.set_eeg_reference([self.reference], verbose=False)
         
-        # Resample
         if raw.info['sfreq'] != self.sampling_rate:
             raw.resample(self.sampling_rate, verbose=False)
             logger.info(f"Resampled to {self.sampling_rate} Hz")
         
-        # Filter
         raw.filter(
             l_freq=self.l_freq,
             h_freq=self.h_freq,

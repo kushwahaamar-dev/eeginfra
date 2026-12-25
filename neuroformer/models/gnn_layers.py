@@ -108,11 +108,9 @@ class GraphAttentionLayer(nn.Module):
         attention = torch.where(edge_mask, attention, torch.zeros_like(attention))
         attention = self.dropout_layer(attention)
         
-        # Aggregate neighbor features
         # (batch, n_heads, n_nodes, out_features)
         h_prime = torch.matmul(attention, h)
         
-        # Combine heads
         if self.concat:
             # (batch, n_nodes, n_heads * out_features)
             out = h_prime.permute(0, 2, 1, 3).contiguous().view(batch_size, n_nodes, -1)
@@ -167,7 +165,6 @@ class SpatialGNN(nn.Module):
             )
             self.norms.append(nn.LayerNorm(out_features))
         else:
-            # First layer
             self.layers.append(
                 GraphAttentionLayer(
                     in_features, hidden_dim, n_heads, dropout, concat=True
@@ -175,7 +172,6 @@ class SpatialGNN(nn.Module):
             )
             self.norms.append(nn.LayerNorm(n_heads * hidden_dim))
 
-            # Hidden layers
             for _ in range(n_layers - 2):
                 self.layers.append(
                     GraphAttentionLayer(
@@ -184,7 +180,6 @@ class SpatialGNN(nn.Module):
                 )
                 self.norms.append(nn.LayerNorm(n_heads * hidden_dim))
 
-            # Output layer
             self.layers.append(
                 GraphAttentionLayer(
                     n_heads * hidden_dim, out_features, n_heads, dropout, concat=False
@@ -226,7 +221,6 @@ class SpatialGNN(nn.Module):
             
             h = h_new
         
-        # Add residual connection
         if self.residual and residual_input is not None:
             h = h + residual_input
         

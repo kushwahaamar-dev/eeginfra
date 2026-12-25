@@ -24,7 +24,6 @@ Examples:
     
     subparsers = parser.add_subparsers(dest='command', help='Available commands')
     
-    # Train command
     train_parser = subparsers.add_parser('train', help='Train NeuroFormer model')
     train_parser.add_argument('--data', type=str, required=True, help='Path to training data CSV')
     train_parser.add_argument('--val-data', type=str, help='Path to validation data CSV')
@@ -35,7 +34,6 @@ Examples:
     train_parser.add_argument('--device', type=str, default='auto', help='Device (cuda/cpu/auto)')
     train_parser.add_argument('--pretrained', type=str, help='Path to pretrained weights')
     
-    # Pretrain command
     pretrain_parser = subparsers.add_parser('pretrain', help='Self-supervised pretraining')
     pretrain_parser.add_argument('--data', type=str, required=True, help='Path to unlabeled data')
     pretrain_parser.add_argument('--method', type=str, choices=['contrastive', 'masked', 'both'],
@@ -43,20 +41,17 @@ Examples:
     pretrain_parser.add_argument('--epochs', type=int, default=50, help='Pretraining epochs')
     pretrain_parser.add_argument('--output', type=str, default='./pretrained', help='Output directory')
     
-    # Predict command
     predict_parser = subparsers.add_parser('predict', help='Make predictions')
     predict_parser.add_argument('--model', type=str, required=True, help='Path to model checkpoint')
     predict_parser.add_argument('--input', type=str, required=True, help='Input data file')
     predict_parser.add_argument('--output', type=str, help='Output predictions file')
     predict_parser.add_argument('--top-k', type=int, default=3, help='Number of top predictions')
     
-    # Evaluate command
     eval_parser = subparsers.add_parser('evaluate', help='Evaluate model')
     eval_parser.add_argument('--model', type=str, required=True, help='Path to model checkpoint')
     eval_parser.add_argument('--data', type=str, required=True, help='Path to test data')
     eval_parser.add_argument('--output', type=str, help='Output metrics file')
     
-    # Info command
     info_parser = subparsers.add_parser('info', help='Show model information')
     info_parser.add_argument('--model', type=str, help='Path to model checkpoint')
     
@@ -104,7 +99,6 @@ def run_training(args):
     print(f"Batch size: {args.batch_size}")
     print(f"Learning rate: {args.lr}")
     
-    # Load data
     dataset = EEGDataset.from_csv(args.data)
     
     # Create data module (will split if no val data provided)
@@ -122,7 +116,6 @@ def run_training(args):
         train_loader = data_module.train_dataloader()
         val_loader = data_module.val_dataloader()
     
-    # Create model
     model = NeuroFormer(
         num_electrodes=config.num_electrodes,
         num_classes=config.num_classes,
@@ -150,7 +143,6 @@ def run_training(args):
         checkpoint_dir=args.output
     )
     
-    # Train
     history = trainer.fit(train_loader, val_loader, epochs=args.epochs)
     
     print(f"\n✓ Training complete!")
@@ -183,17 +175,14 @@ def run_prediction(args):
     print("NeuroFormer Prediction")
     print("=" * 50)
     
-    # Load model
     predictor = Predictor.from_checkpoint(
         args.model,
         NeuroFormer,
         {'num_electrodes': 19, 'num_classes': 7}
     )
     
-    # Load data
     dataset = EEGDataset.from_csv(args.input)
     
-    # Predict
     results = predictor.get_top_k_predictions(dataset.features, k=args.top_k)
     
     print(f"\nPredictions for {len(results)} samples:")
@@ -231,21 +220,17 @@ def run_evaluation(args):
     print("NeuroFormer Evaluation")
     print("=" * 50)
     
-    # Load model
     predictor = Predictor.from_checkpoint(
         args.model,
         NeuroFormer,
         {'num_electrodes': 19, 'num_classes': 7}
     )
     
-    # Load data
     dataset = EEGDataset.from_csv(args.data)
     dataloader = DataLoader(dataset, batch_size=32)
     
-    # Get predictions
     results = predictor.predict_batch(dataloader)
     
-    # Compute metrics
     metrics = compute_all_metrics(
         results['class_indices'],
         results['targets'],

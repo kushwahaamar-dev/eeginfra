@@ -42,15 +42,12 @@ def main():
     model.eval()
     print("   Model loaded (using random weights for demo)")
     
-    # Create predictor
     predictor = Predictor(model, device=device)
     
-    # Generate test data
     print("\n2. Preparing test data...")
     test_data = generate_test_sample()
     print(f"   Sample shape: {test_data.shape}")
     
-    # Make prediction
     print("\n3. Making prediction...")
     result = predictor.predict(test_data, return_proba=True)
     
@@ -64,7 +61,6 @@ def main():
         bar = "█" * int(prob * 30)
         print(f"   {name:35} {prob:.3f} {bar}")
     
-    # Top-k predictions
     print("\n4. Top-3 predictions:")
     top_k = predictor.get_top_k_predictions(test_data, k=3)
     for rank, (name, prob) in enumerate(top_k[0], 1):

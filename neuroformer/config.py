@@ -12,7 +12,6 @@ from typing import List
 class NeuroFormerConfig:
     """Configuration for NeuroFormer model."""
     
-    # Model architecture
     num_electrodes: int = 19
     num_classes: int = 7
     d_model: int = 256
@@ -21,12 +20,10 @@ class NeuroFormerConfig:
     d_ff: int = 1024
     dropout: float = 0.1
     
-    # GNN settings
     gnn_hidden: int = 128
     gnn_layers: int = 3
     edge_threshold: float = 0.3  # Coherence threshold for edges
     
-    # Frequency bands
     freq_bands: dict = field(default_factory=lambda: {
         "delta": (0.5, 4),
         "theta": (4, 8),
@@ -35,13 +32,11 @@ class NeuroFormerConfig:
         "gamma": (30, 100)
     })
     
-    # Preprocessing
     sampling_rate: int = 256
     filter_low: float = 0.5
     filter_high: float = 100.0
     notch_freq: float = 60.0  # Power line frequency
     
-    # Training
     batch_size: int = 32
     learning_rate: float = 1e-4
     weight_decay: float = 1e-5
@@ -49,14 +44,12 @@ class NeuroFormerConfig:
     warmup_steps: int = 500
     early_stopping_patience: int = 15
     
-    # Augmentation
     augment_time_shift: bool = True
     augment_noise: bool = True
     augment_channel_dropout: bool = True
     noise_std: float = 0.1
     channel_dropout_prob: float = 0.1
     
-    # Self-supervised pretraining
     ssl_temperature: float = 0.07
     ssl_epochs: int = 50
 
