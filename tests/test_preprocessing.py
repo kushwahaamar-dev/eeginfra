@@ -54,11 +54,25 @@ class TestFilters:
         """Test 60 Hz notch filter."""
         filtered = notch_filter(sample_signal, notch_freq=60, sampling_rate=256)
         assert filtered.shape == sample_signal.shape
+
+        def power_at_60hz(x):
+            freqs = np.fft.rfftfreq(x.shape[-1], d=1 / 256)
+            spectrum = np.abs(np.fft.rfft(x, axis=-1)) ** 2
+            return spectrum[:, np.argmin(np.abs(freqs - 60))].sum()
+
+        t = np.arange(256) / 256
+        tone = sample_signal + 5 * np.sin(2 * np.pi * 60 * t)
+        assert power_at_60hz(notch_filter(tone, notch_freq=60, sampling_rate=256)) < 0.1 * power_at_60hz(tone)
     
     def test_highpass_filter(self, sample_signal):
         """Test highpass filter."""
         filtered = highpass_filter(sample_signal, cutoff=0.5, sampling_rate=256)
         assert filtered.shape == sample_signal.shape
+
+        t = np.arange(1024) / 256
+        slow = np.tile(np.sin(2 * np.pi * 0.05 * t), (2, 1)).astype(np.float32)
+        out = highpass_filter(slow, cutoff=1.0, sampling_rate=256)
+        assert np.abs(out[:, 256:-256]).max() < 0.2 * np.abs(slow).max()
     
     def test_zscore_normalize(self, sample_signal):
         """Test z-score normalization."""
@@ -103,6 +117,9 @@ class TestAugmentation:
         """Test amplitude scaling."""
         scaled = scaling(sample_data, scale_range=(0.8, 1.2), random_state=42)
         assert scaled.shape == sample_data.shape
+        ratio = scaled[sample_data != 0] / sample_data[sample_data != 0]
+        assert np.allclose(ratio, ratio[0], rtol=1e-4)
+        assert 0.8 <= ratio[0] <= 1.2
     
     def test_mixup(self):
         """Test mixup augmentation."""

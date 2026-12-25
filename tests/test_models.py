@@ -47,6 +47,11 @@ class TestElectrodeEmbedding:
         embed = ElectrodeEmbedding(num_electrodes=19, d_model=128, use_positions=True)
         out = embed()
         assert out.shape == (19, 128)
+        assert not torch.allclose(out, embed.electrode_embeddings.weight)
+
+        no_pos = ElectrodeEmbedding(num_electrodes=19, d_model=128, use_positions=False)
+        no_pos.load_state_dict(embed.state_dict(), strict=False)
+        assert not torch.allclose(out, no_pos())
 
 
 class TestMultiHeadSelfAttention:
