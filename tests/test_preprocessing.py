@@ -30,8 +30,6 @@ from neuroformer.preprocessing.features import (
 
 
 class TestFilters:
-    """Tests for signal filtering functions."""
-    
     @pytest.fixture
     def sample_signal(self):
         """Generate a sample EEG-like signal."""
@@ -65,7 +63,6 @@ class TestFilters:
     def test_zscore_normalize(self, sample_signal):
         """Test z-score normalization."""
         normalized = zscore_normalize(sample_signal, axis=-1)
-        # Each channel should have ~0 mean and ~1 std
         assert np.allclose(normalized.mean(axis=-1), 0, atol=1e-5)
         assert np.allclose(normalized.std(axis=-1), 1, atol=1e-5)
     
@@ -77,8 +74,6 @@ class TestFilters:
 
 
 class TestAugmentation:
-    """Tests for data augmentation functions."""
-    
     @pytest.fixture
     def sample_data(self):
         """Generate sample EEG features."""
@@ -89,7 +84,6 @@ class TestAugmentation:
         """Test time shifting."""
         shifted = time_shift(sample_data, max_shift=10, random_state=42)
         assert shifted.shape == sample_data.shape
-        # Should be different from original
         assert not np.allclose(shifted, sample_data)
     
     def test_add_gaussian_noise(self, sample_data):
@@ -102,7 +96,6 @@ class TestAugmentation:
         """Test channel dropout."""
         dropped = channel_dropout(sample_data, dropout_prob=0.5, random_state=42)
         assert dropped.shape == sample_data.shape
-        # Some channels should be zeroed
         zero_channels = (dropped == 0).all(axis=-1).sum()
         assert zero_channels > 0
     
@@ -122,13 +115,10 @@ class TestAugmentation:
         
         assert mixed_data.shape == data1.shape
         assert mixed_label.shape == label1.shape
-        # Mixed label should sum to 1
         assert np.isclose(mixed_label.sum(), 1.0)
 
 
 class TestFeatures:
-    """Tests for feature extraction functions."""
-    
     @pytest.fixture
     def sample_signal(self):
         """Generate sample multichannel signal."""
@@ -160,10 +150,8 @@ class TestFeatures:
         
         assert len(freqs) > 0
         assert coherence.shape[:2] == (19, 19)
-        # Coherence values should be in [0, 1]
         assert (coherence >= 0).all()
         assert (coherence <= 1).all()
-        # Diagonal should be 1 (self-coherence)
         for i in range(19):
             assert np.allclose(coherence[i, i, :], 1.0)
     
@@ -172,7 +160,6 @@ class TestFeatures:
         asymmetry = compute_asymmetry(sample_signal, sampling_rate=256)
         
         assert 'alpha' in asymmetry
-        # Should have values for each electrode pair
         assert len(asymmetry['alpha']) > 0
     
     def test_extract_all_features(self, sample_signal):
@@ -185,8 +172,6 @@ class TestFeatures:
 
 
 class TestValidation:
-    """Tests for validation utilities."""
-    
     def test_validate_eeg_data_valid(self):
         """Test validation with valid data."""
         from neuroformer.utils.validation import validate_eeg_data

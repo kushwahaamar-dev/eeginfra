@@ -89,18 +89,15 @@ class ModelCheckpoint:
         
         logger.info(f"Saved checkpoint: {filepath}")
         
-        # Handle best model tracking
         if metrics and self.monitor in metrics:
             score = metrics[self.monitor]
             self._update_best(filepath, score, model, optimizer, epoch, metrics, config)
         
-        # Cleanup old checkpoints
         self._cleanup_old_checkpoints()
         
         return str(filepath)
     
     def _update_best(self, filepath, score, model, optimizer, epoch, metrics, config):
-        """Update best model tracking."""
         is_better = (
             len(self.best_scores) == 0 or
             (self.mode == "max" and score > min(s for s, _ in self.best_scores)) or
@@ -110,7 +107,6 @@ class ModelCheckpoint:
         if is_better or len(self.best_scores) < self.save_top_k:
             best_path = self.save_dir / f"{self.model_name}_best.pth"
             
-            # Save as best if it's the new best
             if len(self.best_scores) == 0 or (
                 (self.mode == "max" and score >= max(s for s, _ in self.best_scores)) or
                 (self.mode == "min" and score <= min(s for s, _ in self.best_scores))
@@ -152,7 +148,6 @@ class ModelCheckpoint:
                 logger.debug(f"Removed old checkpoint: {path}")
     
     def load_best(self, model: nn.Module, device: str = "cpu") -> Dict:
-        """Load the best model checkpoint."""
         best_path = self.save_dir / f"{self.model_name}_best.pth"
         if not best_path.exists():
             raise CheckpointError("No best checkpoint found", path=str(best_path))
