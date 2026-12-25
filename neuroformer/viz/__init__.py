@@ -7,9 +7,8 @@ confusion matrices, and model interpretability.
 
 import numpy as np
 import matplotlib.pyplot as plt
-import matplotlib.colors as mcolors
 from matplotlib.patches import Circle, Wedge
-from typing import Optional, Dict, List, Tuple, Union
+from typing import Optional, Dict, List, Tuple
 from pathlib import Path
 
 
@@ -56,22 +55,18 @@ def plot_topomap(
     
     electrode_names = electrode_names or ELECTRODE_NAMES[:len(values)]
     
-    # Draw head outline
     head_circle = Circle((0.5, 0.5), 0.45, fill=False, linewidth=2, color='black')
     ax.add_patch(head_circle)
     
-    # Draw nose
     nose_x = [0.5, 0.45, 0.5, 0.55, 0.5]
     nose_y = [0.95, 0.98, 1.02, 0.98, 0.95]
     ax.plot(nose_x, nose_y, 'k-', linewidth=2)
     
-    # Draw ears
     left_ear = Wedge((0.02, 0.5), 0.06, 90, 270, fill=False, linewidth=2)
     right_ear = Wedge((0.98, 0.5), 0.06, 270, 90, fill=False, linewidth=2)
     ax.add_patch(left_ear)
     ax.add_patch(right_ear)
     
-    # Normalize values for coloring
     vmin, vmax = values.min(), values.max()
     if vmax == vmin:
         norm_values = np.ones_like(values) * 0.5
@@ -80,7 +75,6 @@ def plot_topomap(
     
     colormap = plt.cm.get_cmap(cmap)
     
-    # Plot electrodes
     for i, name in enumerate(electrode_names[:len(values)]):
         if name in ELECTRODE_POSITIONS_2D:
             x, y = ELECTRODE_POSITIONS_2D[name]
@@ -89,14 +83,11 @@ def plot_topomap(
             circle = Circle((x, y), 0.04, color=color, ec='black', linewidth=1.5)
             ax.add_patch(circle)
             
-            # Label
             ax.annotate(name, (x, y), ha='center', va='center', fontsize=8, fontweight='bold')
             
-            # Show value
             if show_values:
                 ax.annotate(f'{values[i]:.2f}', (x, y + 0.06), ha='center', fontsize=7)
     
-    # Colorbar
     sm = plt.cm.ScalarMappable(cmap=cmap, norm=plt.Normalize(vmin, vmax))
     sm.set_array([])
     cbar = plt.colorbar(sm, ax=ax, fraction=0.046, pad=0.04)
@@ -136,7 +127,6 @@ def plot_training_curves(
     """
     fig, axes = plt.subplots(1, 2, figsize=figsize)
     
-    # Loss plot
     ax1 = axes[0]
     if 'train_loss' in history:
         ax1.plot(history['train_loss'], label='Train Loss', color='#1f77b4', linewidth=2)
@@ -151,7 +141,6 @@ def plot_training_curves(
     ax1.spines['top'].set_visible(False)
     ax1.spines['right'].set_visible(False)
     
-    # Accuracy plot
     ax2 = axes[1]
     if 'train_acc' in history:
         ax2.plot(history['train_acc'], label='Train Acc', color='#2ca02c', linewidth=2)
@@ -216,7 +205,6 @@ def plot_confusion_matrix(
     cbar = ax.figure.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
     cbar.ax.set_ylabel('Proportion' if normalize else 'Count', rotation=-90, va="bottom")
     
-    # Labels
     ax.set(
         xticks=np.arange(n_classes),
         yticks=np.arange(n_classes),
@@ -228,7 +216,6 @@ def plot_confusion_matrix(
     
     plt.setp(ax.get_xticklabels(), rotation=45, ha="right", rotation_mode="anchor")
     
-    # Annotate cells
     thresh = cm.max() / 2.0
     for i in range(n_classes):
         for j in range(n_classes):
@@ -270,7 +257,6 @@ def plot_band_powers(
     n_electrodes = len(list(band_powers.values())[0])
     electrode_names = electrode_names or ELECTRODE_NAMES[:n_electrodes]
     
-    # Create matrix
     data = np.array([band_powers[b] for b in bands])
     
     fig, ax = plt.subplots(1, 1, figsize=figsize)
@@ -329,7 +315,6 @@ def plot_class_distribution(
     colors = plt.cm.viridis(np.linspace(0.2, 0.8, len(unique)))
     bars = ax.bar(class_names, counts, color=colors, edgecolor='black', linewidth=1)
     
-    # Add count labels
     for bar, count in zip(bars, counts):
         ax.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 0.5,
                 str(count), ha='center', va='bottom', fontsize=10, fontweight='bold')

@@ -4,7 +4,6 @@ Unit tests for NeuroFormer models.
 
 import pytest
 import torch
-import numpy as np
 
 from neuroformer.models import NeuroFormer
 from neuroformer.models.embeddings import (
@@ -14,15 +13,12 @@ from neuroformer.models.embeddings import (
 )
 from neuroformer.models.attention import (
     MultiHeadSelfAttention,
-    CrossAttention,
 )
 from neuroformer.models.gnn_layers import GraphAttentionLayer, SpatialGNN
 from neuroformer.models.transformer import TransformerEncoderLayer, TemporalTransformer
 
 
 class TestPositionalEncoding:
-    """Tests for positional encoding."""
-    
     def test_output_shape(self):
         """Test that output shape matches input shape."""
         pe = PositionalEncoding(d_model=128, max_len=1000)
@@ -40,8 +36,6 @@ class TestPositionalEncoding:
 
 
 class TestElectrodeEmbedding:
-    """Tests for electrode embedding."""
-    
     def test_output_shape(self):
         """Test output dimensions."""
         embed = ElectrodeEmbedding(num_electrodes=19, d_model=128)
@@ -56,8 +50,6 @@ class TestElectrodeEmbedding:
 
 
 class TestMultiHeadSelfAttention:
-    """Tests for multi-head self-attention."""
-    
     def test_output_shape(self):
         """Test output matches input shape."""
         attn = MultiHeadSelfAttention(d_model=128, n_heads=8)
@@ -75,8 +67,6 @@ class TestMultiHeadSelfAttention:
 
 
 class TestGraphAttentionLayer:
-    """Tests for graph attention layer."""
-    
     def test_output_shape(self):
         """Test output dimensions."""
         gat = GraphAttentionLayer(in_features=64, out_features=32, n_heads=4)
@@ -96,8 +86,6 @@ class TestGraphAttentionLayer:
 
 
 class TestSpatialGNN:
-    """Tests for spatial GNN module."""
-    
     def test_output_shape(self):
         """Test full GNN output."""
         gnn = SpatialGNN(
@@ -113,8 +101,6 @@ class TestSpatialGNN:
 
 
 class TestTransformerEncoderLayer:
-    """Tests for transformer encoder layer."""
-    
     def test_output_shape(self):
         """Test single layer output."""
         layer = TransformerEncoderLayer(d_model=128, n_heads=8, d_ff=512)
@@ -124,8 +110,6 @@ class TestTransformerEncoderLayer:
 
 
 class TestTemporalTransformer:
-    """Tests for temporal transformer."""
-    
     def test_output_shape(self):
         """Test full transformer output."""
         transformer = TemporalTransformer(
@@ -140,8 +124,6 @@ class TestTemporalTransformer:
 
 
 class TestNeuroFormer:
-    """Tests for the main NeuroFormer model."""
-    
     @pytest.fixture
     def model(self):
         """Create a small model for testing."""
@@ -210,8 +192,6 @@ class TestNeuroFormer:
 
 
 class TestModelRobustness:
-    """Tests for model robustness to edge cases."""
-    
     @pytest.fixture
     def model(self):
         return NeuroFormer(

@@ -74,48 +74,6 @@ class EarlyStopping:
         return False
 
 
-class WarmupCosineScheduler:
-    """
-    Learning rate scheduler with linear warmup and cosine decay.
-    """
-    
-    def __init__(
-        self,
-        optimizer: torch.optim.Optimizer,
-        warmup_steps: int,
-        total_steps: int,
-        min_lr: float = 1e-6
-    ):
-        self.optimizer = optimizer
-        self.warmup_steps = warmup_steps
-        self.total_steps = total_steps
-        self.min_lr = min_lr
-        self.base_lrs = [pg['lr'] for pg in optimizer.param_groups]
-        self.current_step = 0
-    
-    def step(self):
-        self.current_step += 1
-        
-        if self.current_step < self.warmup_steps:
-            # Linear warmup
-            scale = self.current_step / self.warmup_steps
-        else:
-            # Cosine decay
-            progress = (self.current_step - self.warmup_steps) / (
-                self.total_steps - self.warmup_steps
-            )
-            scale = 0.5 * (1 + np.cos(np.pi * progress))
-        
-        for pg, base_lr in zip(self.optimizer.param_groups, self.base_lrs):
-            pg['lr'] = max(self.min_lr, base_lr * scale)
-    
-    def get_lr(self) -> float:
-        return self.optimizer.param_groups[0]['lr']
-
-
-import numpy as np
-
-
 class Trainer:
     """
     Full-featured trainer for NeuroFormer.
@@ -193,7 +151,6 @@ class Trainer:
         pbar = tqdm(train_loader, desc=f'Epoch {epoch} [Train]')
         
         for batch in pbar:
-            # Unpack batch
             if len(batch) == 2:
                 inputs, targets = batch
                 coherence = None
@@ -204,18 +161,14 @@ class Trainer:
             inputs = inputs.to(self.device)
             targets = targets.to(self.device)
             
-            # Forward pass
             self.optimizer.zero_grad()
             outputs = self.model(inputs, coherence_matrices=coherence)
             logits = outputs['logits']
             
-            # Compute loss
             loss = self.criterion(logits, targets)
             
-            # Backward pass
             loss.backward()
             
-            # Gradient clipping
             torch.nn.utils.clip_grad_norm_(self.model.parameters(), max_norm=1.0)
             
             self.optimizer.step()
@@ -223,10 +176,8 @@ class Trainer:
             if self.scheduler is not None:
                 self.scheduler.step()
             
-            # Track metrics
             self.train_metrics.update(logits, targets, loss.item())
             
-            # Update progress bar
             pbar.set_postfix({
                 'loss': f'{loss.item():.4f}',
                 'lr': f'{self.optimizer.param_groups[0]["lr"]:.2e}'
@@ -304,13 +255,10 @@ class Trainer:
         for epoch in range(1, epochs + 1):
             self.current_epoch = epoch
             
-            # Train
             train_metrics = self.train_epoch(train_loader, epoch)
             
-            # Validate
             val_metrics = self.validate(val_loader, epoch)
             
-            # Log metrics
             train_loss = train_metrics.get('loss', 0)
             train_acc = train_metrics.get('accuracy', 0)
             val_loss = val_metrics.get('loss', 0)
@@ -328,18 +276,15 @@ class Trainer:
             print(f"  Val   - Loss: {val_loss:.4f}, Acc: {val_acc:.4f}, "
                   f"Balanced: {val_balanced_acc:.4f}")
             
-            # Save best model
             if val_acc > self.best_val_acc:
                 self.best_val_acc = val_acc
                 self.save_checkpoint('best_model.pth', val_metrics)
                 print(f"  ✓ New best model saved (acc: {val_acc:.4f})")
             
-            # Early stopping check
             if early_stopping(val_acc):
                 print(f"\n✓ Early stopping triggered at epoch {epoch}")
                 break
             
-            # Periodic checkpoint
             if epoch % 10 == 0:
                 self.save_checkpoint(f'checkpoint_epoch_{epoch}.pth', val_metrics)
         

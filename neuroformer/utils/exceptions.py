@@ -57,13 +57,3 @@ class CheckpointError(NeuroFormerError):
 class PreprocessingError(NeuroFormerError):
     """Raised when preprocessing operations fail."""
     pass
-
-
-class InferenceError(NeuroFormerError):
-    """Raised when inference operations fail."""
-    pass
-
-
-class TrainingError(NeuroFormerError):
-    """Raised when training operations fail."""
-    pass

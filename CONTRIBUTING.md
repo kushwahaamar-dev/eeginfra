@@ -88,7 +88,6 @@ pytest tests/ -v -m "not slow"
 - Place tests in `tests/` directory
 - Name test files `test_*.py`
 - Name test functions `test_*`
-- Use fixtures from `conftest.py`
 
 Example:
 ```python

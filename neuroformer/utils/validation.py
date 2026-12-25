@@ -7,12 +7,10 @@ Provides comprehensive input validation for data, configs, and models.
 import torch
 import numpy as np
 from typing import Union, Optional, List, Any
-from pathlib import Path
 
 from neuroformer.utils.exceptions import (
     DataValidationError,
     ModelConfigError,
-    CheckpointError,
 )
 
 
@@ -39,7 +37,6 @@ def validate_eeg_data(
     Raises:
         DataValidationError: If validation fails
     """
-    # Convert to tensor if numpy
     if isinstance(data, np.ndarray):
         data = torch.from_numpy(data).float()
     elif isinstance(data, torch.Tensor):
@@ -51,13 +48,11 @@ def validate_eeg_data(
             got=type(data).__name__
         )
     
-    # Check for NaN/Inf
     if torch.isnan(data).any():
         raise DataValidationError(f"{name} contains NaN values")
     if torch.isinf(data).any():
         raise DataValidationError(f"{name} contains Inf values")
     
-    # Check dimensions
     if data.dim() == 2:
         # (bands, electrodes) - add batch dimension
         if data.shape[0] != expected_bands:
@@ -177,7 +172,6 @@ def validate_config(config: Any) -> None:
     Raises:
         ModelConfigError: If configuration is invalid
     """
-    # Check required attributes
     required = [
         'num_electrodes', 'num_classes', 'd_model',
         'n_heads', 'n_layers', 'dropout'
@@ -190,7 +184,6 @@ def validate_config(config: Any) -> None:
                 param=attr
             )
     
-    # Validate values
     if config.num_electrodes <= 0:
         raise ModelConfigError(
             "num_electrodes must be positive",
@@ -234,51 +227,6 @@ def validate_config(config: Any) -> None:
         )
 
 
-def validate_checkpoint(path: str) -> dict:
-    """
-    Validate and load a checkpoint file.
-    
-    Args:
-        path: Path to checkpoint file
-        
-    Returns:
-        Loaded checkpoint dictionary
-        
-    Raises:
-        CheckpointError: If checkpoint is invalid
-    """
-    path = Path(path)
-    
-    if not path.exists():
-        raise CheckpointError(
-            "Checkpoint file not found",
-            path=str(path)
-        )
-    
-    if not path.suffix in ['.pth', '.pt', '.ckpt']:
-        raise CheckpointError(
-            "Invalid checkpoint file extension",
-            path=str(path)
-        )
-    
-    try:
-        checkpoint = torch.load(path, map_location='cpu')
-    except Exception as e:
-        raise CheckpointError(
-            f"Failed to load checkpoint: {e}",
-            path=str(path)
-        )
-    
-    # Check required keys
-    if 'model_state_dict' not in checkpoint:
-        raise CheckpointError(
-            "Checkpoint missing 'model_state_dict'",
-            path=str(path)
-        )
-    
-    return checkpoint
-
-
 def check_device(device: str = 'auto') -> str:
     """
     Check and resolve device specification.
@@ -303,7 +251,6 @@ def check_device(device: str = 'auto') -> str:
                 value=device
             )
         
-        # Check specific device index
         if ':' in device:
             try:
                 idx = int(device.split(':')[1])
