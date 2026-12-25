@@ -10,6 +10,9 @@ from typing import Dict, Tuple, Optional, List
 
 from neuroformer.preprocessing.filters import bandpass_filter
 
+# NumPy 2.0 renamed trapz to trapezoid, and later releases dropped the old name.
+_trapezoid = np.trapezoid if hasattr(np, "trapezoid") else np.trapz
+
 
 # Standard frequency bands for EEG analysis
 FREQ_BANDS = {
@@ -76,14 +79,14 @@ def compute_band_powers(
     freq_resolution = freqs[1] - freqs[0]
     
     band_powers = {}
-    total_power = np.trapz(psd, dx=freq_resolution, axis=-1) if relative else None
+    total_power = _trapezoid(psd, dx=freq_resolution, axis=-1) if relative else None
     
     for band_name, (low, high) in bands.items():
         idx = np.where((freqs >= low) & (freqs <= high))[0]
         if len(idx) == 0:
             band_powers[band_name] = np.zeros(psd.shape[:-1])
         else:
-            power = np.trapz(psd[..., idx], dx=freq_resolution, axis=-1)
+            power = _trapezoid(psd[..., idx], dx=freq_resolution, axis=-1)
             if relative and total_power is not None:
                 power = power / (total_power + 1e-10)
             band_powers[band_name] = power
@@ -283,7 +286,7 @@ def extract_all_features(
     # Compute PSD once and derive both relative band powers and raw alpha asymmetry
     freqs, psd = compute_psd(data, sampling_rate)
     freq_resolution = freqs[1] - freqs[0]
-    total_power = np.trapz(psd, dx=freq_resolution, axis=-1)
+    total_power = _trapezoid(psd, dx=freq_resolution, axis=-1)
 
     raw_band_powers = {}
     for band_name, (low, high) in bands.items():
@@ -291,7 +294,7 @@ def extract_all_features(
         if len(idx) == 0:
             raw_band_powers[band_name] = np.zeros(psd.shape[:-1])
         else:
-            raw_band_powers[band_name] = np.trapz(psd[..., idx], dx=freq_resolution, axis=-1)
+            raw_band_powers[band_name] = _trapezoid(psd[..., idx], dx=freq_resolution, axis=-1)
 
     for band_name in sorted(bands.keys()):
         rel_power = raw_band_powers[band_name] / (total_power + 1e-10)
