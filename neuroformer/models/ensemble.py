@@ -136,7 +136,7 @@ class WeightedEnsemble(nn.Module):
         
         for path in checkpoint_paths:
             model = model_class(**model_kwargs)
-            checkpoint = torch.load(path, map_location=device, weights_only=True)
+            checkpoint = torch.load(path, map_location=device)
             model.load_state_dict(checkpoint['model_state_dict'])
             model.eval()
             models.append(model)
